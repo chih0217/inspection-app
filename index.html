@@ -1847,6 +1847,12 @@
                 <span class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">${item.trade}</span>
               </div>
               <p class="text-xs text-slate-500 mt-1">${item.desc}</p>
+              <div class="mt-2">
+                <label class="block text-[11px] font-bold text-slate-600 mb-0.5">現況記錄</label>
+                <input type="text" value="${escAttr(item.current)}" placeholder="例：牆面平整、無異常；或實測數值"
+                  onchange="updateItemField(${spaceIdx}, ${itemIdx}, 'current', this.value)"
+                  class="w-full text-xs px-2.5 py-1.5 rounded border border-slate-300 outline-none" />
+              </div>
               ${editor}
             </td>
             <td class="p-3 text-center w-28">
@@ -2240,29 +2246,54 @@
     }
 
     // 屋主版：條列式缺失（依空間、項目、處）
+    // 屋主版：每個空間列出「全部」檢驗細項（判定、檢驗重點、現況記錄），缺失再條列每一處
     function ownerListHtml() {
-      const html = appState.spaces.map(sp => {
-        const failItems = sp.items.filter(i => i.status === 'fail');
-        if (failItems.length === 0) return '';
-        const total = failItems.reduce((a, it) => a + (it.defectCount || 1), 0);
-        const blocks = failItems.map(it => {
-          ensureDefectModel(it);
-          const lines = it.defectCount > PANORAMA_THRESHOLD
-            ? [`全景（共 ${it.defectCount} 處）`].concat(it.locations.map((l, i) => `第 ${i + 1} 處：${locText(l)}｜${condText(l)}｜建議：${sugText(l)}`))
-            : it.locations.map((l, i) => `第 ${i + 1} 處：${locText(l)}｜${condText(l)}｜建議：${sugText(l)}`);
+      const statusTag = it => it.status === 'fail'
+        ? '<span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-red-100 text-red-700">缺失</span>'
+        : (it.status === 'pass'
+          ? '<span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-100 text-emerald-800">合格</span>'
+          : '<span class="px-1.5 py-0.5 rounded text-[11px] font-bold bg-slate-200 text-slate-600">未檢</span>');
+
+      return appState.spaces.map(sp => {
+        const metrics = sp.metricsDef.map(m => `${m.label}：${sp.metricValues[m.key] || '____'}`).join('　｜　');
+        const failTotal = sp.items.filter(i => i.status === 'fail').reduce((a, it) => a + (it.defectCount || 1), 0);
+        const pendingTotal = sp.items.filter(i => i.status !== 'pass' && i.status !== 'fail').length;
+        const headTag = failTotal > 0
+          ? `<span class="ml-2 text-xs text-red-600">缺失 ${failTotal} 處</span>`
+          : (pendingTotal > 0
+            ? `<span class="ml-2 text-xs text-slate-500">尚有 ${pendingTotal} 項未檢</span>`
+            : '<span class="ml-2 text-xs text-emerald-700">全數合格</span>');
+
+        const items = sp.items.map(it => {
+          let defectLines = '';
+          if (it.status === 'fail') {
+            ensureDefectModel(it);
+            const lines = it.defectCount > PANORAMA_THRESHOLD
+              ? [`全景（共 ${it.defectCount} 處）`].concat(it.locations.map((l, i) => `第 ${i + 1} 處：${locText(l)}｜${condText(l)}｜建議：${sugText(l)}`))
+              : it.locations.map((l, i) => `第 ${i + 1} 處：${locText(l)}｜${condText(l)}｜建議：${sugText(l)}`);
+            defectLines = `<ul class="list-disc ml-6 text-xs text-red-800 mt-1">${lines.map(x => `<li>${x}</li>`).join('')}</ul>`;
+          }
           return `
-            <li class="mb-2">
-              <div class="font-bold">${it.name}<span class="text-xs font-normal text-slate-500">（${it.trade || ''}）</span></div>
-              <ul class="list-disc ml-6 text-xs text-slate-700 mt-0.5">${lines.map(x => `<li>${x}</li>`).join('')}</ul>
+            <li class="mb-3 break-inside-avoid border-b border-slate-100 pb-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-mono text-[11px] text-slate-400">${it.id}</span>
+                <span class="font-bold">${it.name}</span>
+                ${statusTag(it)}
+                <span class="text-[11px] text-slate-500">${it.trade || ''}</span>
+              </div>
+              <div class="text-xs text-slate-500 mt-0.5">檢驗重點：${it.desc || ''}</div>
+              <div class="text-xs text-slate-800 mt-0.5">現況記錄：${it.current || '未記錄'}</div>
+              ${defectLines}
             </li>`;
         }).join('');
+
         return `
-          <div class="mt-4 break-inside-avoid">
-            <h3 class="font-extrabold text-[#0f294a]">【${sp.code || ''}】${sp.name}<span class="ml-2 text-xs text-red-600">缺失 ${total} 處</span></h3>
-            <ul class="list-disc ml-6 mt-1 text-sm">${blocks}</ul>
+          <div class="mt-5 break-inside-avoid">
+            <h3 class="font-extrabold text-[#0f294a]">【${sp.code || ''}】${sp.name}${headTag}</h3>
+            <p class="text-xs text-slate-600 mt-1">${metrics}</p>
+            <ul class="list-none mt-2 text-sm">${items}</ul>
           </div>`;
-      }).join('');
-      return html || '<p class="text-sm text-slate-500">本戶無缺失紀錄。</p>';
+      }).join('') || '<p class="text-sm text-slate-500">尚未建立空間資料。</p>';
     }
 
     function buildOwnerReportHTML(p, allDefects) {
@@ -2298,7 +2329,7 @@
             <tbody>${summaryRows}</tbody>
           </table>
 
-          <h2 class="font-extrabold text-[#0f294a] mt-6 mb-1">二、缺失條列</h2>
+          <h2 class="font-extrabold text-[#0f294a] mt-6 mb-1">二、各空間檢驗明細（逐項條列）</h2>
           ${ownerListHtml()}
 
           <h2 class="font-extrabold text-[#0f294a] mt-6 mb-2">三、全戶缺失統計</h2>
