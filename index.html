@@ -47,6 +47,7 @@
       #inspectionWorkspace .flex { flex-wrap: wrap; }
       #inspectionWorkspace .whitespace-nowrap { white-space: normal !important; }
       .mobile-stack td { word-break: break-word; }
+      #reportPrintArea { min-width: 760px; }
       #reportPrintArea.report-stack table, #reportPrintArea.report-stack tbody,
       #reportPrintArea.report-stack tr, #reportPrintArea.report-stack td,
       #reportPrintArea.report-stack th, #reportPrintArea.report-stack thead {
@@ -507,7 +508,7 @@
 
   <!-- ==================== 報告預覽與列印 PDF 視窗 ==================== -->
   <div id="reportModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 overflow-y-auto p-2 sm:p-6">
-    <div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden print-container">
+    <div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-2xl overflow-x-auto print-container">
       <div class="bg-slate-800 text-white px-4 py-3 flex items-center justify-between no-print sticky top-0 z-10">
         <div class="flex items-center gap-2">
           <span id="modalReportTitle" class="font-bold text-sm sm:text-base">報告預覽</span>
@@ -1714,6 +1715,29 @@
       return head || '未填位置';
     }
 
+    function tapPhoto(spaceIdx, itemIdx, locArg, type) {
+      if (!confirm('要刪除這張照片嗎？\n按「取消」可以重新拍照。')) {
+        triggerLocPhoto(spaceIdx, itemIdx, locArg, type);
+        return;
+      }
+      const sp = appState.spaces[spaceIdx];
+      if (type === 'space') {
+        sp.panorama = '';
+      } else {
+        const item = sp.items[itemIdx];
+        if (type === 'current') {
+          item.currentPhoto = '';
+        } else {
+          ensureDefectModel(item);
+          const target = locArg === 'panorama' ? item.panoramic : item.locations[locArg];
+          if (type === 'before') target.photoBefore = '';
+          else target.photoAfter = '';
+        }
+      }
+      renderLayer3();
+      saveStateToLocal();
+    }
+
     function photoSlot(spaceIdx, itemIdx, locArg, type, src) {
       const labels = { before: '現況存證', after: '改善後', current: '現況', space: '空間全景' };
       const colors = {
@@ -1723,15 +1747,18 @@
         space: 'border-violet-300 text-violet-700'
       };
       const isSpace = type === 'space';
-      const size = isSpace ? 'w-44' : 'w-36 h-28';
-      const ratio = isSpace ? 'style="aspect-ratio:3/4"' : '';
+      const size = isSpace ? 'w-64' : 'w-36 h-28';
+      const ratio = isSpace ? 'style="aspect-ratio:4/3"' : '';
+      const onTap = src
+        ? `tapPhoto(${spaceIdx}, ${itemIdx}, ${locArg}, '${type}')`
+        : `triggerLocPhoto(${spaceIdx}, ${itemIdx}, ${locArg}, '${type}')`;
       return `
-        <div class="${isSpace ? 'w-44' : 'w-36'} shrink-0">
-          <button type="button" onclick="triggerLocPhoto(${spaceIdx}, ${itemIdx}, ${locArg}, '${type}')" ${ratio}
+        <div class="${isSpace ? 'w-64' : 'w-36'} shrink-0">
+          <button type="button" onclick="${onTap}" ${ratio}
             class="${size} rounded-lg border-2 border-dashed ${colors[type]} bg-white flex items-center justify-center overflow-hidden">
             ${src ? `<img src="${src}" class="w-full h-full object-cover" />` : `<span class="text-[11px] font-bold">拍照</span>`}
           </button>
-          <div class="text-[10px] text-center text-slate-500 mt-0.5">${labels[type]}照片</div>
+          <div class="text-[10px] text-center text-slate-500 mt-0.5">${labels[type]}照片${src ? '（點一下可刪除）' : ''}</div>
         </div>`;
     }
 
@@ -1830,7 +1857,7 @@
       const clone = src.cloneNode(true);
       clone.removeAttribute('id');
       clone.classList.remove('report-stack');
-      clone.style.cssText = 'position:fixed;left:0;top:0;width:794px;background:#ffffff;opacity:0;pointer-events:none;z-index:-1;transform:none;';
+      clone.style.cssText = 'position:fixed;left:0;top:0;width:794px;background:#ffffff;z-index:9999;';
       document.body.appendChild(clone);
       try {
         await html2pdf().set({
@@ -2274,66 +2301,57 @@
     function setupSignaturePad(id) {
       const canvas = document.getElementById(id);
       if (!canvas) return;
-      
-      const rect = canvas.getBoundingClientRect();
-      canvas.width = rect.width * 2;
-      canvas.height = rect.height * 2;
+      const w = canvas.clientWidth;
+      const h = canvas.clientHeight;
+      if (!w || !h) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.touchAction = 'none';
       const ctx = canvas.getContext('2d');
-      ctx.scale(2, 2);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.lineWidth = 2.5;
       ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
       ctx.strokeStyle = '#0f294a';
 
       let drawing = false;
       let lastX = 0;
       let lastY = 0;
-
-      const getPos = (e) => {
+      const pos = e => {
         const r = canvas.getBoundingClientRect();
-        if (e.touches && e.touches.length > 0) {
-          return { x: e.touches[0].clientX - r.left, y: e.touches[0].clientY - r.top };
-        }
         return { x: e.clientX - r.left, y: e.clientY - r.top };
       };
 
-      const startDraw = (e) => {
+      canvas.onpointerdown = e => {
+        e.preventDefault();
+        canvas.setPointerCapture(e.pointerId);
         drawing = true;
-        const pos = getPos(e);
-        lastX = pos.x;
-        lastY = pos.y;
+        const p = pos(e);
+        lastX = p.x;
+        lastY = p.y;
       };
-
-      const draw = (e) => {
+      canvas.onpointermove = e => {
         if (!drawing) return;
         e.preventDefault();
-        const pos = getPos(e);
+        const p = pos(e);
         ctx.beginPath();
         ctx.moveTo(lastX, lastY);
-        ctx.lineTo(pos.x, pos.y);
+        ctx.lineTo(p.x, p.y);
         ctx.stroke();
-        lastX = pos.x;
-        lastY = pos.y;
+        lastX = p.x;
+        lastY = p.y;
       };
-
-      const stopDraw = () => { drawing = false; };
-
-      canvas.addEventListener('mousedown', startDraw);
-      canvas.addEventListener('mousemove', draw);
-      canvas.addEventListener('mouseup', stopDraw);
-      canvas.addEventListener('mouseleave', stopDraw);
-
-      canvas.addEventListener('touchstart', startDraw, { passive: false });
-      canvas.addEventListener('touchmove', draw, { passive: false });
-      canvas.addEventListener('touchend', stopDraw);
+      const stop = () => { drawing = false; };
+      canvas.onpointerup = stop;
+      canvas.onpointercancel = stop;
 
       sigPads[id] = { canvas, ctx };
 
       const type = id === 'signOwner' ? 'owner' : (id === 'signBuilder' ? 'builder' : 'inspector');
-      if (appState.signatures[type]) {
+      if (appState.signatures && appState.signatures[type]) {
         const img = new Image();
-        img.onload = () => {
-          ctx.drawImage(img, 0, 0, rect.width, rect.height);
-        };
+        img.onload = () => ctx.drawImage(img, 0, 0, w, h);
         img.src = appState.signatures[type];
       }
     }
@@ -2464,8 +2482,6 @@
         printArea.innerHTML = buildBuilderReportHTML(p, allDefects);
       }
 
-      printArea.classList.add('report-stack');
-      labelReportTables(printArea);
       modal.classList.remove('hidden');
     }
 
@@ -2648,8 +2664,8 @@
       const currentSections = appState.spaces.map(sp => {
         const metrics = sp.metricsDef.map(m => `${m.label}：${sp.metricValues[m.key] || '＿＿＿'}`).join('　｜　');
         const pano = sp.panorama
-          ? `<img src="${sp.panorama}" class="w-44 object-cover rounded border mb-2 mx-auto" style="aspect-ratio:3/4" />`
-          : '<div class="w-44 mx-auto mb-2 border border-dashed border-violet-300 rounded flex items-center justify-center text-xs text-violet-500" style="aspect-ratio:3/4">空間全景照片位置</div>';
+          ? `<img src="${sp.panorama}" class="w-full object-cover rounded border mb-2" style="aspect-ratio:4/3" />`
+          : '<div class="w-full mb-2 border border-dashed border-violet-300 rounded flex items-center justify-center text-xs text-violet-500" style="aspect-ratio:4/3">空間全景照片位置</div>';
         const rows = sp.items.map(it => {
           const ov = ITEM_OVERRIDE[it.id] || {};
           const subs = ov.subs ? ov.subs.join('、') : '—';
