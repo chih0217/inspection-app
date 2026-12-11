@@ -39,6 +39,21 @@
       th, td { border: 1px solid #334155 !important; padding: 6px 8px !important; }
       tr { break-inside: avoid; }
     }
+
+    /* 手機版：空間列可左右滑動並固定在上方；其餘內容只上下滑動 */
+    @media (max-width: 640px) {
+      html, body { overflow-x: hidden; }
+      .mobile-stack table, .mobile-stack thead, .mobile-stack tbody,
+      .mobile-stack tr, .mobile-stack td, .mobile-stack th {
+        display: block !important;
+        width: 100% !important;
+        max-width: 100%;
+      }
+      .mobile-stack thead { display: none !important; }
+      .mobile-stack tr { border-bottom: 2px solid #cbd5e1; padding: 8px 0; }
+      .mobile-stack td { border: none !important; padding: 4px 6px !important; }
+      .mobile-stack img { max-width: 100%; }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -383,7 +398,7 @@
   <main id="layer3" class="hidden flex-1 flex flex-col max-w-7xl w-full mx-auto px-2 sm:px-4 py-4">
     
     <!-- 頂部空間導覽列 -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-2 mb-4 no-print">
+    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-2 mb-4 no-print sticky z-30" style="top: var(--hdr, 0px);">
       <div id="spaceTabsContainer" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
         <!-- JS 動態生成空間分頁按鈕 -->
       </div>
@@ -1503,6 +1518,7 @@
     }
 
     function renderLayer3() {
+      syncHeaderHeight();
       const tabsContainer = document.getElementById('spaceTabsContainer');
       const allDefects = getAllDefects();
 
@@ -2032,7 +2048,7 @@
           ${photoSlot(spaceIdx, -1, "'pano'", 'space', space.panorama)}
           <div class="text-xs text-slate-600"><div class="font-bold text-violet-700 mb-1">空間全景現況照片</div>每個空間都要拍一張全景，即使沒有缺失也要拍。</div>
         </div>
-        <div class="overflow-x-auto rounded-xl border border-slate-200">
+        <div class="mobile-stack rounded-xl border border-slate-200">
           <table class="w-full text-left border-collapse">
             <thead class="bg-slate-100 text-slate-700 text-xs">
               <tr><th class="p-3 font-bold">檢驗項目與缺失細項</th><th class="p-3 font-bold text-center w-28">判定</th></tr>
@@ -2684,6 +2700,13 @@
       updateSyncUI();
       if (window.lucide) lucide.createIcons();
     });
+    function syncHeaderHeight() {
+      const h = document.querySelector('header');
+      if (h) document.documentElement.style.setProperty('--hdr', h.offsetHeight + 'px');
+    }
+    window.addEventListener('resize', syncHeaderHeight);
+    window.addEventListener('load', syncHeaderHeight);
+    syncHeaderHeight();
   </script>
 </body>
 </html>
