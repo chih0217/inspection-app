@@ -2186,19 +2186,83 @@
 
     }
 
+    function updateSpecialNotes(val) {
+      appState.specialNotes = val;
+      saveStateToLocal();
+    }
+
     function renderSignView(allDefects) {
       const workspace = document.getElementById('inspectionWorkspace');
-      workspace.innerHTML = `
-        <div class="mb-4">
-          <h2 class="text-lg font-extrabold text-[#0f294a]">簽認與報告</h2>
-          <p class="text-xs text-slate-500 mt-1">請先完成「委託屋主」與「主要核定人員 / 檢驗師」的簽名並各自儲存，再按「簽名完案儲存」，之後即可生成報告。</p>
-        </div>
-        ${sig_block}
-        <div class="mt-6 flex flex-wrap gap-2">
-          <button onclick="completeCase()" class="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow"><i data-lucide="check-check" class="w-4 h-4"></i><span>簽名完案儲存</span></button>
-          <button onclick="openReportModal('owner')" class="flex-1 sm:flex-initial bg-[#0f294a] hover:bg-[#1a3f6e] text-white font-bold px-4 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow"><i data-lucide="file-text" class="w-4 h-4"></i><span>生成屋主完整報告</span></button>
-          <button onclick="openReportModal('builder')" class="flex-1 sm:flex-initial bg-amber-600 hover:bg-amber-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow"><i data-lucide="wrench" class="w-4 h-4"></i><span>生成營造廠改善清單</span></button>
+      const sg = appState.signatures || {};
+      const ok = k => !!sg[k];
+
+      const signCard = (key, canvasId, title, role) => `
+        <div class="bg-white rounded-2xl border ${ok(key) ? 'border-emerald-300' : 'border-slate-200'} p-4 shadow-sm flex flex-col">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <div class="font-bold text-sm text-slate-800">${title}</div>
+              <div class="text-[11px] text-slate-500">${role}</div>
+            </div>
+            <span class="shrink-0 text-[11px] font-bold px-2 py-1 rounded-full ${ok(key) ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}">${ok(key) ? '已儲存' : '未簽'}</span>
+          </div>
+          <div class="border border-slate-300 rounded-xl bg-slate-50 overflow-hidden h-40">
+            <canvas id="${canvasId}" class="w-full h-full cursor-crosshair block touch-none"></canvas>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mt-3">
+            <button onclick="clearSignature('${canvasId}')" class="py-2 rounded-lg border border-slate-300 text-slate-600 text-sm font-bold hover:bg-slate-50">清除重簽</button>
+            <button onclick="saveSignature('${canvasId}', '${key}')" class="py-2 rounded-lg bg-[#0f294a] hover:bg-[#1a3f6e] text-white text-sm font-bold">儲存簽名</button>
+          </div>
         </div>`;
+
+      const step = (done, label) => `
+        <div class="flex items-center gap-2">
+          <span class="w-5 h-5 shrink-0 rounded-full flex items-center justify-center text-[11px] font-bold ${done ? 'bg-emerald-500 text-white' : 'bg-slate-200 text-slate-500'}">${done ? '✓' : '·'}</span>
+          <span class="text-sm ${done ? 'text-slate-800' : 'text-slate-500'}">${label}</span>
+        </div>`;
+
+      const canComplete = ok('owner') && ok('inspector');
+
+      workspace.innerHTML = `
+        <div class="space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-extrabold text-[#0f294a]">簽認與報告</h2>
+              <p class="text-xs text-slate-500 mt-0.5">依序完成：簽名 → 填寫會勘約定 → 簽名完案儲存 → 生成報告</p>
+            </div>
+            ${appState.completed ? '<span class="self-start sm:self-auto text-xs font-bold bg-emerald-100 text-emerald-700 px-3 py-1.5 rounded-full">已完案儲存</span>' : ''}
+          </div>
+
+          <div class="bg-slate-50 rounded-2xl border border-slate-200 p-4 space-y-2">
+            <div class="text-xs font-bold text-slate-500 mb-1">完案條件</div>
+            ${step(ok('owner'), '委託屋主簽名（必要）')}
+            ${step(ok('inspector'), '主要核定人員 / 檢驗師簽名（必要）')}
+            ${step(ok('builder'), '建設公司 / 工地主任簽名（選填）')}
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            ${signCard('owner', 'signOwner', '委託屋主簽名', '屋主親簽')}
+            ${signCard('builder', 'signBuilder', '建設公司 / 工地主任簽名', '選填')}
+            ${signCard('inspector', 'signInspector', '主要核定人員 / 檢驗師簽名', '檢驗師親簽')}
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <label class="block text-sm font-bold text-slate-800 mb-1">會勘特別約定事項</label>
+            <p class="text-[11px] text-slate-500 mb-2">會顯示在報告的「現場會勘結論」中，沒有可留空。</p>
+            <textarea rows="3" onchange="updateSpecialNotes(this.value)" placeholder="例：屋主要求於交屋前完成 OOO 修繕"
+              class="w-full rounded-xl border border-slate-300 p-3 text-sm outline-none focus:border-sky-500">${escAttr(appState.specialNotes)}</textarea>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <div class="text-sm font-bold text-slate-800 mb-3">完案與報告</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <button onclick="completeCase()" class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow ${canComplete ? '' : 'opacity-60'}">簽名完案儲存</button>
+              <button onclick="openReportModal('owner')" class="py-3 rounded-xl bg-[#0f294a] hover:bg-[#1a3f6e] text-white font-bold text-sm shadow">生成屋主完整報告</button>
+              <button onclick="openReportModal('builder')" class="py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow">生成營造廠改善清單</button>
+            </div>
+            <p class="text-xs text-slate-500 mt-3">完案儲存需要屋主與主要核定人員簽名。報告會自動帶入已儲存的簽名與會勘約定。</p>
+          </div>
+        </div>`;
+
       setTimeout(() => {
         setupSignaturePad('signOwner');
         setupSignaturePad('signBuilder');
@@ -2206,11 +2270,6 @@
       }, 200);
       if (window.lucide) lucide.createIcons();
     }
-
-    // =========================================================================
-    // 6. 簽名板 Canvas 操作邏輯
-    // =========================================================================
-    const sigPads = {};
 
     function setupSignaturePad(id) {
       const canvas = document.getElementById(id);
