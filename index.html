@@ -2566,28 +2566,83 @@
     }
 
     function buildOwnerReportHTML(p, allDefects) {
-      const spaceCount = sIdx => allDefects.filter(d => d.spaceIdx === sIdx).reduce((a, d) => a + defectWeight(d), 0);
-      const total = allDefects.reduce((a, d) => a + defectWeight(d), 0);
+      const judgeCell = st => st === 'pass' ? '合格' : (st === 'fail' ? '<span class="text-red-600 font-bold">不合格</span>' : '未檢');
+      const stats = sp => {
+        const total = sp.items.length;
+        const pass = sp.items.filter(i => i.status === 'pass').length;
+        const fail = sp.items.filter(i => i.status === 'fail').length;
+        const pending = total - pass - fail;
+        const defects = sp.items.filter(i => i.status === 'fail').reduce((a, it) => a + (it.defectCount || 1), 0);
+        return { total, pass, fail, pending, defects };
+      };
+
+      // 一、表格式統計
+      let sumTotal = 0, sumPass = 0, sumFail = 0, sumPending = 0, sumDefects = 0;
+      const statRows = appState.spaces.map(sp => {
+        const s = stats(sp);
+        sumTotal += s.total; sumPass += s.pass; sumFail += s.fail; sumPending += s.pending; sumDefects += s.defects;
+        const status = s.fail > 0 ? '<span class="text-red-600 font-bold">有缺失</span>' : (s.pending > 0 ? '未檢完' : '全數合格');
+        return `
+          <tr>
+            <td class="border border-slate-400 px-2 py-1.5 font-bold">${sp.name}</td>
+            <td class="border border-slate-400 px-2 py-1.5 text-center">${s.total}</td>
+            <td class="border border-slate-400 px-2 py-1.5 text-center">${s.pass}</td>
+            <td class="border border-slate-400 px-2 py-1.5 text-center">${s.fail}</td>
+            <td class="border border-slate-400 px-2 py-1.5 text-center">${s.pending}</td>
+            <td class="border border-slate-400 px-2 py-1.5 text-center font-bold">${s.defects}</td>
+            <td class="border border-slate-400 px-2 py-1.5 text-center">${status}</td>
+          </tr>`;
+      }).join('');
+
+      // 二、現況紀錄（空間別 → 大項目 → 細項目 → 照片）
+      const currentSections = appState.spaces.map(sp => {
+        const metrics = sp.metricsDef.map(m => `${m.label}：${sp.metricValues[m.key] || '＿＿＿'}`).join('　｜　');
+        const pano = sp.panorama
+          ? `<img src="${sp.panorama}" class="w-full h-56 object-cover rounded border mb-2" />`
+          : '<div class="w-full h-32 mb-2 border border-dashed border-violet-300 rounded flex items-center justify-center text-xs text-violet-500">空間全景照片位置</div>';
+        const rows = sp.items.map(it => {
+          const ov = ITEM_OVERRIDE[it.id] || {};
+          const subs = ov.subs ? ov.subs.join('、') : '—';
+          const photo = it.currentPhoto
+            ? `<img src="${it.currentPhoto}" class="w-44 h-32 object-cover rounded border mx-auto" />`
+            : '<div class="w-44 h-32 mx-auto border border-dashed border-slate-300 rounded flex items-center justify-center text-[10px] text-slate-400">現況照片位置</div>';
+          return `
+            <tr class="break-inside-avoid">
+              <td class="border border-slate-400 px-2 py-1 align-top"><span class="font-mono text-[11px] text-slate-500">${it.id}</span><br/><span class="font-bold">${it.name}</span></td>
+              <td class="border border-slate-400 px-2 py-1 align-top">${subs}</td>
+              <td class="border border-slate-400 px-2 py-1 align-top">${it.current || '＿＿＿＿'}</td>
+              <td class="border border-slate-400 px-2 py-1 align-top w-48">${photo}</td>
+            </tr>`;
+        }).join('');
+        return `
+          <div class="page-break"></div>
+          <div class="bg-sky-600 text-white font-bold px-3 py-1.5 text-sm">${sp.name}</div>
+          <p class="text-xs text-slate-700 my-1.5">${metrics}</p>
+          ${pano}
+          <table class="w-full text-xs mb-4">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-400 px-2 py-1 w-40">大項目</th>
+                <th class="border border-slate-400 px-2 py-1 w-40">細項目</th>
+                <th class="border border-slate-400 px-2 py-1">現況紀錄</th>
+                <th class="border border-slate-400 px-2 py-1 w-48">現況照片</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>`;
+      }).join('');
+
+      const resolvedCount = allDefects.filter(d => d.resolved).length;
       const cats = { '結構滲漏': 0, '水電機能': 0, '泥作外觀': 0 };
       allDefects.forEach(d => { cats[defectCategory(d.trade)] += defectWeight(d); });
-
-      const half = Math.ceil(appState.spaces.length / 2);
-      const cell = (sp, idx) => sp
-        ? `<td class="border border-slate-400 px-2 py-1 font-bold">${sp.name}</td>
-           <td class="border border-slate-400 px-2 py-1 text-center">${spaceStatusHtml(sp)}</td>
-           <td class="border border-slate-400 px-2 py-1 text-center font-bold">${spaceCount(idx)} 件</td>`
-        : '<td class="border border-slate-400"></td><td class="border border-slate-400"></td><td class="border border-slate-400"></td>';
-      let summaryRows = '';
-      for (let i = 0; i < half; i++) {
-        summaryRows += `<tr>${cell(appState.spaces[i], i)}${cell(appState.spaces[i + half], i + half)}</tr>`;
-      }
+      const totalDefects = allDefects.reduce((a, d) => a + defectWeight(d), 0);
 
       const sigCell = key => `
         <td class="border border-slate-400 align-bottom p-2 h-28">
           <div class="h-16 flex items-end justify-center">${appState.signatures && appState.signatures[key] ? `<img src="${appState.signatures[key]}" class="max-h-16 max-w-full object-contain" />` : ''}</div>
           <div class="text-xs mt-1">簽名：</div>
         </td>`;
-      const dateCell = `<td class="border border-slate-400 p-2 text-xs">日期：____ 年 ____ 月 ____ 日</td>`;
+      const dateCell = '<td class="border border-slate-400 p-2 text-xs">日期：____ 年 ____ 月 ____ 日</td>';
 
       return `
         <div class="text-sm text-slate-900">
@@ -2596,8 +2651,7 @@
           </div>
           <h1 class="text-center text-lg font-black text-white bg-sky-600 py-2 mt-3">住宅交屋檢驗報告</h1>
 
-          <h2 class="font-extrabold text-[#0f294a] mt-4 mb-1">一、案場與委託人基本資料</h2>
-          <table class="w-full text-xs">
+          <table class="w-full text-xs mt-3">
             <tbody>
               <tr><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left w-24">檢驗日期</th><td class="border border-slate-400 px-2 py-1">${p.inspectDate || '＿＿＿＿'}</td><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left w-24">報告編號</th><td class="border border-slate-400 px-2 py-1">${p.reportNo || '-'}</td></tr>
               <tr><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left">建案名稱</th><td class="border border-slate-400 px-2 py-1">${p.projectName || '-'}</td><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left">戶別 / 樓層</th><td class="border border-slate-400 px-2 py-1">${p.unitFloor || '-'}</td></tr>
@@ -2608,21 +2662,10 @@
             </tbody>
           </table>
 
-          <h2 class="font-extrabold text-[#0f294a] mt-5 mb-1">二、全屋總體檢驗數據與空間缺失統計總表</h2>
-          <table class="w-full text-xs">
-            <thead>
-              <tr class="bg-slate-100">
-                <th class="border border-slate-400 px-2 py-1">空間 / 系統名稱</th><th class="border border-slate-400 px-2 py-1">現場檢驗狀態</th><th class="border border-slate-400 px-2 py-1">缺失件數</th>
-                <th class="border border-slate-400 px-2 py-1">空間 / 系統名稱</th><th class="border border-slate-400 px-2 py-1">現場檢驗狀態</th><th class="border border-slate-400 px-2 py-1">缺失件數</th>
-              </tr>
-            </thead>
-            <tbody>${summaryRows}</tbody>
-          </table>
-
-          <h2 class="font-extrabold text-[#0f294a] mt-5 mb-1">三、現場會勘結論與三方點交簽認</h2>
+          <h2 class="font-extrabold text-[#0f294a] mt-5 mb-2">一、現場會勘結論與三方簽認</h2>
           <table class="w-full text-xs">
             <tbody>
-              <tr><td colspan="3" class="border border-slate-400 px-3 py-2">全戶缺失總計：共 <b>${total}</b> 件（結構滲漏類 ${cats['結構滲漏']} 件 ／ 水電機能類 ${cats['水電機能']} 件 ／ 泥作外觀類 ${cats['泥作外觀']} 件）</td></tr>
+              <tr><td colspan="3" class="border border-slate-400 px-3 py-2">全戶缺失總計：共 <b>${totalDefects}</b> 件（結構滲漏類 ${cats['結構滲漏']} 件 ／ 水電機能類 ${cats['水電機能']} 件 ／ 泥作外觀類 ${cats['泥作外觀']} 件）</td></tr>
               <tr><td colspan="3" class="border border-slate-400 px-3 py-2">會勘特別約定事項：${appState.specialNotes || '　'}</td></tr>
               <tr class="bg-slate-100 text-center font-bold">
                 <td class="border border-slate-400 px-2 py-1">委託屋主簽認</td><td class="border border-slate-400 px-2 py-1">建設公司 / 工地主任簽認</td><td class="border border-slate-400 px-2 py-1">檢驗團隊簽章</td>
@@ -2632,9 +2675,41 @@
             </tbody>
           </table>
 
+          <h2 class="font-extrabold text-[#0f294a] mt-5 mb-1">二、表格式統計紀錄（合格 ／ 不合格 ／ 缺失）</h2>
+          <table class="w-full text-xs">
+            <thead>
+              <tr class="bg-slate-100">
+                <th class="border border-slate-400 px-2 py-1.5 text-left">空間</th>
+                <th class="border border-slate-400 px-2 py-1.5">檢驗項目數</th>
+                <th class="border border-slate-400 px-2 py-1.5">合格</th>
+                <th class="border border-slate-400 px-2 py-1.5">不合格</th>
+                <th class="border border-slate-400 px-2 py-1.5">未檢</th>
+                <th class="border border-slate-400 px-2 py-1.5">缺失處數</th>
+                <th class="border border-slate-400 px-2 py-1.5">狀態</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${statRows}
+              <tr class="bg-slate-50 font-bold">
+                <td class="border border-slate-400 px-2 py-1.5">合計</td>
+                <td class="border border-slate-400 px-2 py-1.5 text-center">${sumTotal}</td>
+                <td class="border border-slate-400 px-2 py-1.5 text-center">${sumPass}</td>
+                <td class="border border-slate-400 px-2 py-1.5 text-center">${sumFail}</td>
+                <td class="border border-slate-400 px-2 py-1.5 text-center">${sumPending}</td>
+                <td class="border border-slate-400 px-2 py-1.5 text-center">${sumDefects}</td>
+                <td class="border border-slate-400 px-2 py-1.5 text-center">缺失已複驗 ${resolvedCount} ／ 待改善 ${totalDefects - resolvedCount}</td>
+              </tr>
+            </tbody>
+          </table>
+
           <div class="page-break"></div>
-          <h2 class="font-extrabold text-[#0f294a] mb-1">四、各空間檢驗明細</h2>
-          ${appState.spaces.map((sp, i) => ownerSpaceSection(sp, i, allDefects)).join('')}
+          <h2 class="font-extrabold text-[#0f294a] mb-1">三、現況紀錄（空間別 ／ 大項目 ／ 細項目 ／ 照片）</h2>
+          ${currentSections}
+
+          <div class="page-break"></div>
+          <h2 class="font-extrabold text-[#0f294a] mb-2">四、缺失照片表</h2>
+          ${buildDefectPhotoTable(allDefects)}
+
         </div>`;
     }
 
