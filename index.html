@@ -1738,10 +1738,12 @@
         current: 'border-teal-300 text-teal-700',
         space: 'border-violet-300 text-violet-700'
       };
-      const size = type === 'space' ? 'w-64 h-40' : 'w-36 h-28';
+      const isSpace = type === 'space';
+      const size = isSpace ? 'w-44' : 'w-36 h-28';
+      const ratio = isSpace ? 'style="aspect-ratio:3/4"' : '';
       return `
-        <div class="${type === 'space' ? 'w-64' : 'w-36'} shrink-0">
-          <button type="button" onclick="triggerLocPhoto(${spaceIdx}, ${itemIdx}, ${locArg}, '${type}')"
+        <div class="${isSpace ? 'w-44' : 'w-36'} shrink-0">
+          <button type="button" onclick="triggerLocPhoto(${spaceIdx}, ${itemIdx}, ${locArg}, '${type}')" ${ratio}
             class="${size} rounded-lg border-2 border-dashed ${colors[type]} bg-white flex items-center justify-center overflow-hidden">
             ${src ? `<img src="${src}" class="w-full h-full object-cover" />` : `<span class="text-[11px] font-bold">拍照</span>`}
           </button>
@@ -2450,6 +2452,23 @@
       });
     }
 
+    function openPhotoViewer(src) {
+      let v = document.getElementById('photoViewer');
+      if (!v) {
+        v = document.createElement('div');
+        v.id = 'photoViewer';
+        v.className = 'fixed inset-0 z-[70] bg-black/90 flex items-center justify-center p-3';
+        v.onclick = () => v.remove();
+        document.body.appendChild(v);
+      }
+      v.innerHTML = `<img src="${src}" class="max-w-full max-h-full object-contain rounded" />`;
+    }
+
+    document.addEventListener('click', e => {
+      const img = e.target.closest ? e.target.closest('#reportPrintArea img') : null;
+      if (img) openPhotoViewer(img.src);
+    });
+
     function closeReportModal() {
       document.getElementById('reportModal').classList.add('hidden');
     }
@@ -2459,7 +2478,8 @@
       if (allDefects.length === 0) {
         return '<p class="text-center text-slate-500 py-6">目前無任何缺失紀錄。</p>';
       }
-      const rows = allDefects.map(d => `
+      const sorted = allDefects.slice().sort((a, b) => a.defCode.localeCompare(b.defCode));
+      const rows = sorted.map(d => `
         <tr class="break-inside-avoid">
           <td class="border border-slate-400 px-2 py-1.5 font-mono font-bold text-center align-top">${d.defCode}</td>
           <td class="border border-slate-400 px-2 py-1.5 align-top">${d.spaceName}<br/><span class="text-[11px] text-slate-500">${d.location || ''}</span></td>
@@ -2598,8 +2618,8 @@
       const currentSections = appState.spaces.map(sp => {
         const metrics = sp.metricsDef.map(m => `${m.label}：${sp.metricValues[m.key] || '＿＿＿'}`).join('　｜　');
         const pano = sp.panorama
-          ? `<img src="${sp.panorama}" class="w-full h-56 object-cover rounded border mb-2" />`
-          : '<div class="w-full h-32 mb-2 border border-dashed border-violet-300 rounded flex items-center justify-center text-xs text-violet-500">空間全景照片位置</div>';
+          ? `<img src="${sp.panorama}" class="w-44 object-cover rounded border mb-2 mx-auto" style="aspect-ratio:3/4" />`
+          : '<div class="w-44 mx-auto mb-2 border border-dashed border-violet-300 rounded flex items-center justify-center text-xs text-violet-500" style="aspect-ratio:3/4">空間全景照片位置</div>';
         const rows = sp.items.map(it => {
           const ov = ITEM_OVERRIDE[it.id] || {};
           const subs = ov.subs ? ov.subs.join('、') : '—';
