@@ -47,6 +47,20 @@
       #inspectionWorkspace .flex { flex-wrap: wrap; }
       #inspectionWorkspace .whitespace-nowrap { white-space: normal !important; }
       .mobile-stack td { word-break: break-word; }
+      #reportPrintArea.report-stack table, #reportPrintArea.report-stack tbody,
+      #reportPrintArea.report-stack tr, #reportPrintArea.report-stack td,
+      #reportPrintArea.report-stack th, #reportPrintArea.report-stack thead {
+        display: block !important; width: 100% !important; max-width: 100%;
+      }
+      #reportPrintArea.report-stack thead { display: none !important; }
+      #reportPrintArea.report-stack tr { border: 1px solid #cbd5e1; border-radius: 8px; margin-bottom: 8px; padding: 6px; }
+      #reportPrintArea.report-stack td { border: none !important; padding: 3px 2px !important; word-break: break-word; }
+      #reportPrintArea.report-stack td[data-label]::before {
+        content: attr(data-label); display: block; font-size: 10px; color: #64748b; font-weight: 700;
+      }
+      #reportPrintArea.report-stack img { max-width: 100%; height: auto !important; }
+      #reportPrintArea.report-stack [class*="w-72"], #reportPrintArea.report-stack [class*="w-44"],
+      #reportPrintArea.report-stack [class*="w-48"], #reportPrintArea.report-stack [class*="w-32"] { width: auto !important; }
       header.sticky { position: relative !important; }
       #spaceNavBar { position: sticky !important; top: 0 !important; z-index: 30; }
       .mobile-stack table, .mobile-stack thead, .mobile-stack tbody,
@@ -1815,29 +1829,39 @@
     }
 
     // 產生真正的 PDF 檔（逐頁、不經由瀏覽器列印對話框）
+    function isMobileDevice() {
+      return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 768;
+    }
+
     async function downloadReportPdf() {
       if (typeof html2pdf === 'undefined') {
         alert('PDF 元件載入失敗，請確認網路連線後重新整理頁面。');
         return;
       }
-      const el = document.getElementById('reportPrintArea');
+      const src = document.getElementById('reportPrintArea');
       const isOwner = document.getElementById('modalReportTitle').textContent.includes('屋主');
       const fileName = `${appState.property.reportNo || 'report'}_${isOwner ? '屋主版' : '營造廠版'}.pdf`;
+      const clone = src.cloneNode(true);
+      clone.removeAttribute('id');
+      clone.classList.remove('report-stack');
+      clone.style.cssText = 'position:fixed;left:0;top:0;width:794px;background:#ffffff;opacity:0;pointer-events:none;z-index:-1;transform:none;';
+      document.body.appendChild(clone);
       try {
         await html2pdf().set({
           margin: [10, 10, 12, 10],
           filename: fileName,
           image: { type: 'jpeg', quality: 0.95 },
-          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          html2canvas: { scale: isMobileDevice() ? 1.2 : 2, useCORS: true, backgroundColor: '#ffffff', logging: false },
           jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
           pagebreak: { mode: ['css', 'legacy'], before: '.page-break', avoid: ['tr', '.break-inside-avoid', 'img'] }
-        }).from(el).save();
+        }).from(clone).save();
       } catch (err) {
         console.error(err);
         alert('PDF 產生失敗：' + err.message);
+      } finally {
+        clone.remove();
       }
     }
-
     function catOf(item) { return ITEM_CAT[item.id] || 'plaster'; }
     function emptyLoc() {
       return { sub: '', pos: '', posNote: '', cond: '', condNote: '', sug: '', sugNote: '', photoBefore: '', photoAfter: '' };
@@ -2408,7 +2432,22 @@
         printArea.innerHTML = buildBuilderReportHTML(p, allDefects);
       }
 
+      printArea.classList.add('report-stack');
+      labelReportTables(printArea);
       modal.classList.remove('hidden');
+    }
+
+    function labelReportTables(root) {
+      root.querySelectorAll('table').forEach(t => {
+        const heads = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
+        if (heads.length === 0) return;
+        t.querySelectorAll('tbody tr').forEach(tr => {
+          [...tr.children].forEach((td, i) => {
+            if (td.colSpan > 1 || !heads[i]) return;
+            td.setAttribute('data-label', heads[i]);
+          });
+        });
+      });
     }
 
     function closeReportModal() {
