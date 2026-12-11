@@ -9,6 +9,7 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
     body {
@@ -104,14 +105,14 @@
       <form onsubmit="handleLogin(event)" class="space-y-4">
         <div>
           <label class="block text-sm font-bold text-slate-700 mb-1">手機號碼 <span class="text-red-500">*</span></label>
-          <input type="tel" id="loginPhone" required placeholder="請輸入手機號碼 (例如: 0912345678)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none" />
+          <input type="tel" id="loginPhone" required placeholder="請輸入手機號碼" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none" />
         </div>
         <div>
           <div class="flex justify-between items-center mb-1">
-            <label class="block text-sm font-bold text-slate-700">4位數字密碼 <span class="text-red-500">*</span></label>
+            <label class="block text-sm font-bold text-slate-700">密碼 <span class="text-red-500">*</span></label>
             <button type="button" onclick="showResetModal()" class="text-xs text-sky-600 hover:underline">忘記密碼 / 重設</button>
           </div>
-          <input type="password" id="loginPin" required maxlength="4" pattern="\d{4}" placeholder="請輸入4位數字密碼" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none text-center tracking-widest font-mono text-lg" />
+          <input type="password" id="loginPin" required maxlength="4" pattern="\d{4}" placeholder="請輸入密碼" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none text-center tracking-widest font-mono text-lg" />
         </div>
 
         <button type="submit" class="w-full bg-[#0f294a] hover:bg-[#1a3f6e] text-white font-bold py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2">
@@ -495,9 +496,9 @@
           <span id="modalReportTitle" class="font-bold text-sm sm:text-base">報告預覽</span>
         </div>
         <div class="flex items-center gap-2">
-          <button onclick="window.print()" class="bg-sky-500 hover:bg-sky-600 text-white font-bold px-4 py-1.5 rounded-lg text-sm flex items-center gap-1.5">
+          <button onclick="downloadReportPdf()" class="bg-sky-500 hover:bg-sky-600 text-white font-bold px-4 py-1.5 rounded-lg text-sm flex items-center gap-1.5">
             <i data-lucide="printer" class="w-4 h-4"></i>
-            <span>列印 / 另存 PDF</span>
+            <span>下載 PDF</span>
           </button>
           <button onclick="closeReportModal()" class="bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg text-sm">
             關閉
@@ -1586,6 +1587,33 @@
       '5-1': 'plumb', '5-2': 'tile', '5-3': 'door', '5-4': 'window', '5-5': 'plumb', '5-6': 'plumb', '5-7': 'metal', '5-8': 'tile'
     };
 
+    // ---------- 個別項目的細項（項目）、位置、狀況、建議覆寫 ----------
+    const ITEM_OVERRIDE = {
+      '0-1': { subs: ['廚具', '洗碗機', '烘碗機', '衛浴', '五金', '門窗', '磁磚'] },
+      '0-2': { subs: ['水電圖', '隔間尺寸'],
+               pos: ['插座', '弱電孔', '配電箱', '隔間牆'],
+               cond: ['插座位置與圖不符', '弱電位置與圖不符', '隔間尺寸與圖不符', '管線位置與圖不符', '其他'] },
+      '0-3': { pos: ['長度', '寬度', '限高'],
+               cond: ['尺寸不足', '與合約不符', '其他'],
+               sug: ['請修正', '其他'] },
+      '0-6': { pos: ['弱電箱', '網路', '電視', '電話', 'ATS緊急插座'],
+               cond: ['無訊號', '訊號不良', '接線鬆脫', '無電/電壓異常', '功能異常', '其他'] },
+      '0-7': { subs: ['水壓', 'PH值', '水質檢驗'],
+               pos: ['全室主幹', '廚房', '衛浴', '陽台'],
+               cond: ['水壓不足', 'PH值異常', '水質異常', '漏水', '其他'] },
+      '0-8': { subs: ['減壓閥', '水錘吸收器', '穿梁套管', '防火填塞'],
+               pos: ['進戶管', '穿梁位置', '管口', '其他'],
+               cond: [...CATS.plumb.cond, '填塞不完全'] },
+      '3-6': { pos: ['檯面', '水槽周邊', '牆面收邊'],
+               cond: ['不平整', '破口', '髒污', '施打不良', '其他'] },
+      '3-7': { cond: [...CATS.tile.cond, '填塞不完全'] },
+      '4-1': { cond: [...CATS.plumb.cond, '泥沙堵塞'] },
+      '5-1': { cond: [...CATS.plumb.cond, '泥沙堵塞'] },
+      '5-4': { pos: ['三合一門紗網', '外框四周', '收邊'],
+               cond: ['不平整', '破口', '髒污', '施打不良', '其他'] },
+      '5-5': { cond: [...CATS.plumb.cond, '填塞不完全'] }
+    };
+
     // 修繕建議依「狀況」決定，例如：空心 → 灌注 / 重新鋪貼；刮傷 → 修補噴漆
     const COND_SUG = {
       '空心/空鼓': ['灌注', '重新鋪貼'],
@@ -1628,21 +1656,169 @@
     };
     const DEFAULT_SUG = ['更換零件', '重新施作', '調整校正', '清潔', '重新檢測複驗', '其他'];
 
-    function catOf(item) { return ITEM_CAT[item.id] || 'plaster'; }
-    function sugOptions(cond) {
+    function itemOpts(item) {
+      const cat = CATS[catOf(item)];
+      const ov = ITEM_OVERRIDE[item.id] || {};
+      return { subs: ov.subs || null, pos: ov.pos || cat.pos, cond: ov.cond || cat.cond };
+    }
+
+    function sugOptions(cond, pos, itemId) {
+      const ov = ITEM_OVERRIDE[itemId] || {};
+      if (ov.sug) return ov.sug;
+      if (pos === '壁磚') return ['更換', '灌注', '美容', '其他'];
       return COND_SUG[cond] ? [...COND_SUG[cond], '其他'] : DEFAULT_SUG;
     }
+
     function setLocCond(spaceIdx, itemIdx, locIdx, val) {
-      const l = appState.spaces[spaceIdx].items[itemIdx].locations[locIdx];
+      const item = appState.spaces[spaceIdx].items[itemIdx];
+      const l = item.locations[locIdx];
       l.cond = val;
-      if (l.sug && !sugOptions(val).includes(l.sug)) l.sug = '';
+      if (l.sug && !sugOptions(val, l.pos, item.id).includes(l.sug)) l.sug = '';
       saveStateToLocal();
       renderLayer3();
     }
 
+    function updateLocField(spaceIdx, itemIdx, locIdx, key, val) {
+      const item = appState.spaces[spaceIdx].items[itemIdx];
+      const l = item.locations[locIdx];
+      l[key] = val;
+      saveStateToLocal();
+      if (key === 'pos') {
+        if (l.sug && !sugOptions(l.cond, l.pos, item.id).includes(l.sug)) l.sug = '';
+        renderLayer3();
+      }
+    }
 
+    function locText(l) {
+      const head = [l.sub, joinSel(l.pos, l.posNote)].filter(Boolean).join('｜');
+      return head || '未填位置';
+    }
+
+    function photoSlot(spaceIdx, itemIdx, locArg, type, src) {
+      const labels = { before: '現況存證', after: '改善後', current: '現況', space: '空間全景' };
+      const colors = {
+        before: 'border-sky-300 text-sky-700',
+        after: 'border-emerald-300 text-emerald-700',
+        current: 'border-teal-300 text-teal-700',
+        space: 'border-violet-300 text-violet-700'
+      };
+      const size = type === 'space' ? 'w-64 h-40' : 'w-36 h-28';
+      return `
+        <div class="${type === 'space' ? 'w-64' : 'w-36'} shrink-0">
+          <button type="button" onclick="triggerLocPhoto(${spaceIdx}, ${itemIdx}, ${locArg}, '${type}')"
+            class="${size} rounded-lg border-2 border-dashed ${colors[type]} bg-white flex items-center justify-center overflow-hidden">
+            ${src ? `<img src="${src}" class="w-full h-full object-cover" />` : `<span class="text-[11px] font-bold">拍照</span>`}
+          </button>
+          <div class="text-[10px] text-center text-slate-500 mt-0.5">${labels[type]}照片</div>
+        </div>`;
+    }
+
+    function ownerItemTable(sp) {
+      const photoBox = it => it.currentPhoto
+        ? `<img src="${it.currentPhoto}" class="w-44 h-32 object-cover rounded border mx-auto" />`
+        : '<div class="w-44 h-32 mx-auto border border-dashed border-slate-300 rounded flex items-center justify-center text-[10px] text-slate-400">現況照片位置</div>';
+      const rows = sp.items.map(it => `
+        <tr class="break-inside-avoid">
+          <td class="border border-slate-400 px-2 py-1 font-mono font-bold text-center align-top w-12">${it.id}</td>
+          <td class="border border-slate-400 px-2 py-1 font-bold align-top w-28">${it.name}</td>
+          <td class="border border-slate-400 px-2 py-1 align-top">
+            <div>${it.desc || ''}</div>
+            <div class="text-slate-800 mt-0.5"><span class="font-bold">現況：</span>${it.current || '＿＿＿＿'}</div>
+          </td>
+          <td class="border border-slate-400 px-2 py-1 align-top w-48">${photoBox(it)}</td>
+          <td class="border border-slate-400 px-2 py-1 align-top whitespace-nowrap text-center w-28">${judgeHtml(it.status)}</td>
+        </tr>`).join('');
+      return `
+        <table class="w-full text-xs mb-3">
+          <thead>
+            <tr class="bg-slate-100">
+              <th class="border border-slate-400 px-2 py-1 w-12">編號</th>
+              <th class="border border-slate-400 px-2 py-1 w-28">檢驗項目</th>
+              <th class="border border-slate-400 px-2 py-1">檢驗重點與現場實測數據</th>
+              <th class="border border-slate-400 px-2 py-1 w-48">現況照片</th>
+              <th class="border border-slate-400 px-2 py-1 w-28">判定結果</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    function ownerDefectTable(defects) {
+      if (defects.length === 0) return '<p class="text-xs text-slate-500 mb-3">本區無缺失紀錄。</p>';
+      const blank = '<div class="w-32 h-28 border border-dashed border-slate-300 rounded"></div>';
+      const rows = defects.map(d => `
+        <tr class="break-inside-avoid">
+          <td class="border border-slate-400 px-2 py-1 font-mono font-bold text-center align-top w-16">${d.defCode}</td>
+          <td class="border border-slate-400 px-2 py-1 align-top">
+            <div><span class="font-bold">位置：</span>${d.location}</div>
+            <div class="mt-0.5"><span class="font-bold">狀況／建議：</span>${d.note}</div>
+            <div class="text-slate-500 mt-0.5">（${d.itemName}）</div>
+          </td>
+          <td class="border border-slate-400 px-2 py-1 align-top w-72">
+            <div class="flex gap-2 justify-center">
+              <div class="text-center">${d.photoBefore ? `<img src="${d.photoBefore}" class="w-32 h-28 object-cover rounded border" />` : blank}<div class="text-[10px] text-slate-500">現況</div></div>
+              <div class="text-center">${d.photoAfter ? `<img src="${d.photoAfter}" class="w-32 h-28 object-cover rounded border" />` : blank}<div class="text-[10px] text-slate-500">改善後</div></div>
+            </div>
+          </td>
+          <td class="border border-slate-400 px-2 py-1 align-top text-xs text-center w-20">${d.resolved ? '☑已改善<br/>□未改善' : '□已改善<br/>☑未改善'}</td>
+        </tr>`).join('');
+      return `
+        <table class="w-full text-xs mb-4">
+          <thead>
+            <tr class="bg-slate-100">
+              <th class="border border-slate-400 px-2 py-1 w-16">缺失編號</th>
+              <th class="border border-slate-400 px-2 py-1">異常位置、狀況描述與修繕建議</th>
+              <th class="border border-slate-400 px-2 py-1 w-72">現場照片</th>
+              <th class="border border-slate-400 px-2 py-1 w-20">複驗確認</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    function ownerSpaceSection(sp, sIdx, allDefects) {
+      const defects = allDefects.filter(d => d.spaceIdx === sIdx);
+      const metrics = sp.metricsDef.map(m => `${m.label}：${sp.metricValues[m.key] || '＿＿＿'}`).join('　｜　');
+      const pano = sp.panorama
+        ? `<img src="${sp.panorama}" class="w-full h-56 object-cover rounded border mb-2" />`
+        : '<div class="w-full h-32 mb-2 border border-dashed border-violet-300 rounded flex items-center justify-center text-xs text-violet-500">空間全景照片位置</div>';
+      return `
+        <div class="page-break"></div>
+        <div class="bg-sky-600 text-white font-bold px-3 py-1.5 text-sm">${sp.name}</div>
+        <p class="text-xs text-slate-700 my-1.5">${metrics}</p>
+        ${pano}
+        ${ownerItemTable(sp)}
+        <p class="text-xs font-bold text-[#0f294a] mb-1">▸ 本區缺失紀錄與現場影像佐證</p>
+        ${ownerDefectTable(defects)}`;
+    }
+
+    // 產生真正的 PDF 檔（逐頁、不經由瀏覽器列印對話框）
+    async function downloadReportPdf() {
+      if (typeof html2pdf === 'undefined') {
+        alert('PDF 元件載入失敗，請確認網路連線後重新整理頁面。');
+        return;
+      }
+      const el = document.getElementById('reportPrintArea');
+      const isOwner = document.getElementById('modalReportTitle').textContent.includes('屋主');
+      const fileName = `${appState.property.reportNo || 'report'}_${isOwner ? '屋主版' : '營造廠版'}.pdf`;
+      try {
+        await html2pdf().set({
+          margin: [10, 10, 12, 10],
+          filename: fileName,
+          image: { type: 'jpeg', quality: 0.95 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: { mode: ['css', 'legacy'], before: '.page-break', avoid: ['tr', '.break-inside-avoid', 'img'] }
+        }).from(el).save();
+      } catch (err) {
+        console.error(err);
+        alert('PDF 產生失敗：' + err.message);
+      }
+    }
+
+    function catOf(item) { return ITEM_CAT[item.id] || 'plaster'; }
     function emptyLoc() {
-      return { pos: '', posNote: '', cond: '', condNote: '', sug: '', sugNote: '', photoBefore: '', photoAfter: '' };
+      return { sub: '', pos: '', posNote: '', cond: '', condNote: '', sug: '', sugNote: '', photoBefore: '', photoAfter: '' };
     }
 
     function escAttr(s) {
@@ -1653,7 +1829,6 @@
       if (sel && sel !== '其他') return note ? `${sel}（${note}）` : sel;
       return note || '';
     }
-    function locText(l) { return joinSel(l.pos, l.posNote) || '未填位置'; }
     function condText(l) { return joinSel(l.cond, l.condNote) || '未填狀況'; }
     function sugText(l) { return joinSel(l.sug, l.sugNote) || '未填建議'; }
 
@@ -1691,11 +1866,6 @@
       saveStateToLocal();
     }
 
-    function updateLocField(spaceIdx, itemIdx, locIdx, key, val) {
-      appState.spaces[spaceIdx].items[itemIdx].locations[locIdx][key] = val;
-      saveStateToLocal();
-    }
-
     function triggerLocPhoto(spaceIdx, itemIdx, locIdx, type) {
       pendingPhotoTarget = { spaceIdx, itemIdx, locIdx, type };
       const input = document.getElementById('cameraInput');
@@ -1703,20 +1873,6 @@
       input.click();
     }
 
-    function photoSlot(spaceIdx, itemIdx, locArg, type, src) {
-      const label = type === 'before' ? '現況存證' : '改善後';
-      const color = type === 'before' ? 'border-sky-300 text-sky-700' : 'border-emerald-300 text-emerald-700';
-      return `
-        <div class="w-28 shrink-0">
-          <button type="button" onclick="triggerLocPhoto(${spaceIdx}, ${itemIdx}, ${locArg}, '${type}')"
-            class="w-full h-20 rounded-lg border-2 border-dashed ${color} bg-white flex items-center justify-center overflow-hidden">
-            ${src ? `<img src="${src}" class="w-full h-full object-cover" />` : `<span class="text-[11px] font-bold">拍照</span>`}
-          </button>
-          <div class="text-[10px] text-center text-slate-500 mt-0.5">${label}照片</div>
-        </div>`;
-    }
-
-    // 報告：屋主版每項缺失的處數與照片
     function ownerDefectRows(it) {
       if (it.status !== 'fail') return '';
       ensureDefectModel(it);
@@ -1768,9 +1924,10 @@
         const isFail = item.status === 'fail';
         if (isFail) ensureDefectModel(item);
         const panoramic = isFail && item.defectCount > PANORAMA_THRESHOLD;
-        const cat = catOf(item);
-        const posOpts = CATS[cat].pos;
-        const condOpts = CATS[cat].cond;
+        const opts = itemOpts(item);
+        const posOpts = opts.pos;
+        const condOpts = opts.cond;
+        const subOpts = opts.subs;
         const photoCount = isFail ? item.locations.filter(l => l.photoBefore).length : 0;
 
         const locCards = isFail ? item.locations.map((l, locIdx) => {
@@ -1783,7 +1940,8 @@
           return `
             <div class="bg-white border border-red-200 rounded-xl p-2.5 space-y-2">
               <div class="text-xs font-bold text-red-700">第 ${locIdx + 1} 處</div>
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div class="grid grid-cols-1 ${subOpts ? 'sm:grid-cols-4' : 'sm:grid-cols-3'} gap-2">
+                ${subOpts ? `<div><label class="block text-[11px] font-bold text-slate-600 mb-0.5">項目</label>${selectHtml(subOpts, l.sub, `updateLocField(${L}, 'sub', this.value)`)}</div>` : ''}
                 <div>
                   <label class="block text-[11px] font-bold text-slate-600 mb-0.5">具體位置</label>
                   ${selectHtml(posOpts, l.pos, `updateLocField(${L}, 'pos', this.value)`)}
@@ -1800,7 +1958,7 @@
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold text-slate-600 mb-0.5">修繕建議</label>
-                  ${selectHtml(sugOptions(l.cond), l.sug, `updateLocField(${L}, 'sug', this.value)`)}
+                  ${selectHtml(sugOptions(l.cond, l.pos, item.id), l.sug, `updateLocField(${L}, 'sug', this.value)`)}
                   <input type="text" value="${escAttr(l.sugNote)}" placeholder="補充建議內容"
                     onchange="updateLocField(${L}, 'sugNote', this.value)"
                     class="mt-1 w-full text-xs px-2 py-1 rounded border border-slate-300 outline-none" />
@@ -1853,6 +2011,10 @@
                   onchange="updateItemField(${spaceIdx}, ${itemIdx}, 'current', this.value)"
                   class="w-full text-xs px-2.5 py-1.5 rounded border border-slate-300 outline-none" />
               </div>
+              <div class="mt-2 flex items-start gap-3">
+                ${photoSlot(spaceIdx, itemIdx, "'item'", 'current', item.currentPhoto)}
+                <div class="text-[11px] text-slate-500 pt-1">每個項目都要拍現況照片，合格或缺失都適用。</div>
+              </div>
               ${editor}
             </td>
             <td class="p-3 text-center w-28">
@@ -1866,6 +2028,10 @@
 
       workspace.innerHTML = `
         <div class="flex flex-wrap gap-3 mb-4">${metricsHtml}</div>
+        <div class="flex flex-wrap items-center gap-4 mb-4 bg-white border border-violet-300 rounded-xl p-3">
+          ${photoSlot(spaceIdx, -1, "'pano'", 'space', space.panorama)}
+          <div class="text-xs text-slate-600"><div class="font-bold text-violet-700 mb-1">空間全景現況照片</div>每個空間都要拍一張全景，即使沒有缺失也要拍。</div>
+        </div>
         <div class="overflow-x-auto rounded-xl border border-slate-200">
           <table class="w-full text-left border-collapse">
             <thead class="bg-slate-100 text-slate-700 text-xs">
@@ -2170,7 +2336,19 @@
           ctx.fillText(stamp, 12, h - 11);
 
           const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+          if (pendingPhotoTarget.type === 'space') {
+            appState.spaces[pendingPhotoTarget.spaceIdx].panorama = compressedDataUrl;
+            renderLayer3();
+            saveStateToLocal();
+            return;
+          }
           const { spaceIdx, itemIdx, type, locIdx } = pendingPhotoTarget;
+          if (type === 'current') {
+            appState.spaces[spaceIdx].items[itemIdx].currentPhoto = compressedDataUrl;
+            renderLayer3();
+            saveStateToLocal();
+            return;
+          }
           const item = appState.spaces[spaceIdx].items[itemIdx];
           if (type === 'before') item.status = 'fail';
           ensureDefectModel(item);
@@ -2324,77 +2502,6 @@
       if (fails > 0) return '□全數合格 ☑有缺失';
       if (pending > 0) return '□全數合格 □有缺失 ☑無';
       return '☑全數合格 □有缺失';
-    }
-
-    function ownerItemTable(sp) {
-      const rows = sp.items.map(it => `
-        <tr class="break-inside-avoid">
-          <td class="border border-slate-400 px-2 py-1 font-mono font-bold text-center align-top w-12">${it.id}</td>
-          <td class="border border-slate-400 px-2 py-1 font-bold align-top w-32">${it.name}</td>
-          <td class="border border-slate-400 px-2 py-1 align-top">
-            <div>${it.desc || ''}</div>
-            <div class="text-slate-800 mt-0.5"><span class="font-bold">現況：</span>${it.current || '＿＿＿＿'}</div>
-          </td>
-          <td class="border border-slate-400 px-2 py-1 align-top whitespace-nowrap text-center w-36">${judgeHtml(it.status)}</td>
-        </tr>`).join('');
-      return `
-        <table class="w-full text-xs mb-3">
-          <thead>
-            <tr class="bg-slate-100">
-              <th class="border border-slate-400 px-2 py-1 w-12">編號</th>
-              <th class="border border-slate-400 px-2 py-1 w-32">檢驗項目</th>
-              <th class="border border-slate-400 px-2 py-1">檢驗重點與現場實測數據</th>
-              <th class="border border-slate-400 px-2 py-1 w-36">判定結果</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>`;
-    }
-
-    function ownerDefectTable(defects) {
-      if (defects.length === 0) return '<p class="text-xs text-slate-500 mb-3">本區無缺失紀錄。</p>';
-      const blank = '<div class="w-20 h-16 border border-dashed border-slate-300"></div>';
-      const rows = defects.map(d => `
-        <tr class="break-inside-avoid">
-          <td class="border border-slate-400 px-2 py-1 font-mono font-bold text-center align-top w-20">${d.defCode}</td>
-          <td class="border border-slate-400 px-2 py-1 align-top">
-            <div><span class="font-bold">位置：</span>${d.location}</div>
-            <div class="mt-0.5"><span class="font-bold">狀況／建議：</span>${d.note}</div>
-            <div class="text-slate-500 mt-0.5">（${d.itemName}）</div>
-          </td>
-          <td class="border border-slate-400 px-2 py-1 align-top text-center w-44">
-            <div class="flex gap-1 justify-center">
-              ${d.photoBefore ? `<img src="${d.photoBefore}" class="w-20 h-16 object-cover rounded border" />` : blank}
-              ${d.photoAfter ? `<img src="${d.photoAfter}" class="w-20 h-16 object-cover rounded border" />` : blank}
-            </div>
-            <div class="text-[10px] text-slate-500 mt-0.5">左：現況　右：改善後</div>
-          </td>
-          <td class="border border-slate-400 px-2 py-1 align-top text-xs text-center w-20">${d.resolved ? '☑已改善<br/>□未改善' : '□已改善<br/>☑未改善'}</td>
-        </tr>`).join('');
-      return `
-        <table class="w-full text-xs mb-4">
-          <thead>
-            <tr class="bg-slate-100">
-              <th class="border border-slate-400 px-2 py-1 w-20">缺失編號</th>
-              <th class="border border-slate-400 px-2 py-1">異常位置、狀況描述與修繕建議</th>
-              <th class="border border-slate-400 px-2 py-1 w-44">現場照片（現況／改善後）</th>
-              <th class="border border-slate-400 px-2 py-1 w-20">複驗確認</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>`;
-    }
-
-    function ownerSpaceSection(sp, sIdx, allDefects) {
-      const defects = allDefects.filter(d => d.spaceIdx === sIdx);
-      const metrics = sp.metricsDef.map(m => `${m.label}：${sp.metricValues[m.key] || '＿＿＿'}`).join('　｜　');
-      return `
-        <div class="page-break"></div>
-        <div class="bg-sky-600 text-white font-bold px-3 py-1.5 text-sm">${sp.name}</div>
-        <p class="text-xs text-slate-700 my-1.5">${metrics}</p>
-        ${ownerItemTable(sp)}
-        <p class="text-xs font-bold text-[#0f294a] mb-1">▸ 本區缺失紀錄與現場影像佐證</p>
-        ${ownerDefectTable(defects)}`;
     }
 
     function buildOwnerReportHTML(p, allDefects) {
