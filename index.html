@@ -42,7 +42,13 @@
 
     /* 手機版：空間列可左右滑動並固定在上方；其餘內容只上下滑動 */
     @media (max-width: 640px) {
-      html, body { overflow-x: hidden; }
+      #inspectionWorkspace { display: block !important; min-width: 0; width: 100%; overflow: hidden; }
+      #inspectionWorkspace * { max-width: 100%; box-sizing: border-box; }
+      #inspectionWorkspace .flex { flex-wrap: wrap; }
+      #inspectionWorkspace .whitespace-nowrap { white-space: normal !important; }
+      .mobile-stack td { word-break: break-word; }
+      header.sticky { position: relative !important; }
+      #spaceNavBar { position: sticky !important; top: 0 !important; z-index: 30; }
       .mobile-stack table, .mobile-stack thead, .mobile-stack tbody,
       .mobile-stack tr, .mobile-stack td, .mobile-stack th {
         display: block !important;
@@ -398,7 +404,7 @@
   <main id="layer3" class="hidden flex-1 flex flex-col max-w-7xl w-full mx-auto px-2 sm:px-4 py-4">
     
     <!-- 頂部空間導覽列 -->
-    <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-2 mb-4 no-print sticky z-30" style="top: var(--hdr, 0px);">
+    <div id="spaceNavBar" class="bg-white rounded-xl shadow-sm border border-slate-200 p-2 mb-4 no-print sticky z-30" style="top: var(--hdr, 0px);">
       <div id="spaceTabsContainer" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
         <!-- JS 動態生成空間分頁按鈕 -->
       </div>
