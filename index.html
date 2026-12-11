@@ -7,7 +7,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+    @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght=400;500;700;900&display=swap');
     body {
       font-family: 'Noto Sans TC', sans-serif;
       background-color: #f1f5f9;
@@ -61,7 +61,7 @@
         </div>
         <div>
           <h1 class="font-bold text-base md:text-lg tracking-wide leading-tight">高安科技檢驗有限公司</h1>
-          <p class="text-[11px] text-sky-300 tracking-wider">GAO AN TECH INSPECTION・數位驗屋系統</p>
+          <p class="text-[11px] text-sky-300 tracking-wider">GAO AN TECH INSPECTION・數位驗屋檢驗系統</p>
         </div>
       </div>
 
@@ -71,8 +71,8 @@
           <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
           <span id="syncText">已連線・本地已安全儲存</span>
         </div>
-        <button onclick="resetToLayer1()" id="btnLogout" class="hidden text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition">
-          切換人員
+        <button onclick="handleLogout()" id="btnLogout" class="hidden text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition">
+          登出
         </button>
       </div>
     </div>
@@ -82,7 +82,7 @@
       <div class="max-w-7xl mx-auto flex items-center justify-between text-xs">
         <button onclick="goToLayer(1)" id="step1Tab" class="flex items-center gap-1.5 font-bold text-sky-300">
           <span class="w-5 h-5 rounded-full bg-sky-500 text-white flex items-center justify-center text-[11px]">1</span>
-          <span>驗屋師註冊</span>
+          <span>登入與核定</span>
         </button>
         <div class="h-px bg-white/20 flex-1 mx-2"></div>
         <button onclick="goToLayer(2)" id="step2Tab" class="flex items-center gap-1.5 text-slate-300">
@@ -92,70 +92,145 @@
         <div class="h-px bg-white/20 flex-1 mx-2"></div>
         <button onclick="goToLayer(3)" id="step3Tab" class="flex items-center gap-1.5 text-slate-300">
           <span class="w-5 h-5 rounded-full bg-white/20 text-white flex items-center justify-center text-[11px]">3</span>
-          <span>分區查驗與報告</span>
+          <span>分區查驗與簽認</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- ==================== 第一層：驗屋師註冊與登入 ==================== -->
+  <!-- ==================== 第一層：登入 / 註冊 / 重設密碼 ==================== -->
   <main id="layer1" class="flex-1 max-w-lg w-full mx-auto p-4 md:py-10">
-    <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6 md:p-8">
+    <!-- 登入卡片 -->
+    <div id="loginCard" class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6 md:p-8">
       <div class="text-center mb-6">
         <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-sky-50 border border-sky-100 mb-3">
-          <i data-lucide="shield-check" class="w-9 h-9 text-[#0f294a]"></i>
+          <i data-lucide="lock" class="w-9 h-9 text-[#0f294a]"></i>
         </div>
-        <h2 class="text-xl font-bold text-slate-800">檢驗人員註冊登入</h2>
-        <p class="text-sm text-slate-500 mt-1">支援工地無網路離線作業，恢復連線自動同步雲端</p>
+        <h2 class="text-xl font-bold text-slate-800">檢驗人員登入</h2>
+        <p class="text-sm text-slate-500 mt-1">高安科技檢驗・內部作業管理系統</p>
       </div>
 
-      <form id="registerForm" onsubmit="handleRegister(event)" class="space-y-4">
+      <form onsubmit="handleLogin(event)" class="space-y-4">
         <div>
-          <label class="block text-sm font-bold text-slate-700 mb-1">主檢驗師姓名 <span class="text-red-500">*</span></label>
-          <input type="text" id="inspectorName" required placeholder="例如：林建宏" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none" />
+          <label class="block text-sm font-bold text-slate-700 mb-1">手機號碼 <span class="text-red-500">*</span></label>
+          <input type="tel" id="loginPhone" required placeholder="請輸入手機號碼 (例如: 0912345678)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none" />
+        </div>
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label class="block text-sm font-bold text-slate-700">4位數字密碼 <span class="text-red-500">*</span></label>
+            <button type="button" onclick="showResetModal()" class="text-xs text-sky-600 hover:underline">忘記密碼 / 重設</button>
+          </div>
+          <input type="password" id="loginPin" required maxlength="4" pattern="\d{4}" placeholder="請輸入4位數字密碼" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 focus:border-sky-500 outline-none text-center tracking-widest font-mono text-lg" />
+        </div>
+
+        <button type="submit" class="w-full bg-[#0f294a] hover:bg-[#1a3f6e] text-white font-bold py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2">
+          <span>登入系統</span>
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+        </button>
+
+        <div class="pt-4 border-t border-slate-100 flex justify-between items-center text-xs">
+          <span class="text-slate-500">尚未擁有帳號？</span>
+          <button type="button" onclick="showRegisterCard()" class="text-[#0f294a] font-bold hover:underline flex items-center gap-1">
+            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i>
+            <span>我是主要核定人員 / 前往註冊</span>
+          </button>
+        </div>
+      </form>
+    </div>
+
+    <!-- 註冊卡片 -->
+    <div id="registerCard" class="hidden bg-white rounded-2xl shadow-lg border border-slate-200 p-6 md:p-8">
+      <div class="text-center mb-5">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-sky-50 border border-sky-100 mb-3">
+          <i data-lucide="user-plus" class="w-9 h-9 text-[#0f294a]"></i>
+        </div>
+        <h2 class="text-xl font-bold text-slate-800">人員註冊（主要核定人員）</h2>
+        <p class="text-xs text-slate-500 mt-1">高安科技檢驗・註冊主要核定與檢驗帳號</p>
+      </div>
+
+      <form onsubmit="handleRegisterUser(event)" class="space-y-4">
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">主檢驗師 / 核定人員姓名 <span class="text-red-500">*</span></label>
+          <input type="text" id="regName" required placeholder="例如：林建宏" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+        </div>
+        <div>
+          <label class="block text-sm font-bold text-slate-700 mb-1">手機號碼 (做為登入帳號) <span class="text-red-500">*</span></label>
+          <input type="tel" id="regPhone" required placeholder="請輸入10位手機號碼，例如: 0912345678" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
         </div>
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block text-sm font-bold text-slate-700 mb-1">檢驗組別</label>
-            <select id="inspectorGroup" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white outline-none">
+            <select id="regGroup" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 bg-white outline-none">
               <option value="A組">A組 (機電/水壓)</option>
               <option value="B組">B組 (建築/泥作)</option>
               <option value="C組">C組 (儀器/熱像)</option>
+              <option value="主要核定">主要核定人員</option>
             </select>
           </div>
           <div>
             <label class="block text-sm font-bold text-slate-700 mb-1">證照/員工編號</label>
-            <input type="text" id="inspectorId" placeholder="GA-088" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 outline-none" />
+            <input type="text" id="regId" placeholder="GA-088" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 outline-none" />
           </div>
         </div>
         <div>
-          <label class="block text-sm font-bold text-slate-700 mb-1">聯絡手機</label>
-          <input type="tel" id="inspectorPhone" placeholder="0912-345-678" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 outline-none" />
+          <label class="block text-sm font-bold text-slate-700 mb-1">設定4位數字密碼 <span class="text-red-500">*</span></label>
+          <input type="password" id="regPin" required maxlength="4" pattern="\d{4}" placeholder="請設定剛好4位數字 (如: 1234)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none text-center tracking-widest font-mono text-lg" />
+        </div>
+        <div class="bg-blue-50 border border-blue-200 p-3 rounded-xl flex items-start gap-2 text-xs text-blue-800">
+          <i data-lucide="shield-check" class="w-4 h-4 shrink-0 mt-0.5 text-blue-600"></i>
+          <div>
+            <strong>主要核定人員身分確認：</strong><br />
+            註冊後將擁有案件審查、核定簽章、歷史案件調取等主要管理權限。
+          </div>
         </div>
 
         <button type="submit" class="w-full bg-[#0f294a] hover:bg-[#1a3f6e] text-white font-bold py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2">
-          <span>進入案場格局設定</span>
-          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          <span>完成註冊並登入</span>
+          <i data-lucide="check" class="w-4 h-4"></i>
         </button>
 
-        <button type="button" onclick="quickDemoLogin()" class="w-full bg-sky-50 hover:bg-sky-100 text-[#0f294a] font-semibold py-2.5 rounded-xl border border-sky-200 transition text-sm">
-          ⚡ 一鍵帶入範例數據快速體驗
-        </button>
+        <div class="pt-3 text-center">
+          <button type="button" onclick="showLoginCard()" class="text-xs text-slate-500 hover:text-[#0f294a] underline">返回登入</button>
+        </div>
       </form>
     </div>
   </main>
 
-  <!-- ==================== 第二層：案場與房屋格局建檔 ==================== -->
-  <main id="layer2" class="hidden flex-1 max-w-3xl w-full mx-auto p-4 md:py-8">
+  <!-- ==================== 第二層：案場資料與房屋格局建檔 ==================== -->
+  <main id="layer2" class="hidden flex-1 max-w-4xl w-full mx-auto p-4 md:py-8">
     <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6 md:p-8">
+      
+      <!-- 快速調取歷史資料區 -->
+      <div class="bg-sky-50 border border-sky-200 p-4 rounded-xl mb-6 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <div class="p-2 bg-sky-100 rounded-lg text-sky-800">
+            <i data-lucide="search" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm text-[#0f294a]">調取歷史房屋檢驗資料</h3>
+            <p class="text-[11px] text-slate-500">輸入「屋主姓名」或「聯絡電話」快速搜尋並調取過往案場資料</p>
+          </div>
+        </div>
+        <div class="flex gap-2">
+          <input type="text" id="searchQuery" placeholder="輸入屋主姓名或電話..." class="px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-sky-500 min-w-[200px]" />
+          <button onclick="searchAndLoadCase()" class="bg-[#0f294a] hover:bg-[#1a3f6e] text-white font-bold px-4 py-2 rounded-lg text-xs flex items-center gap-1 shrink-0">
+            <i data-lucide="search" class="w-3.5 h-3.5"></i>
+            <span>調取資料</span>
+          </button>
+        </div>
+      </div>
+
       <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-200 mb-6">
         <div>
           <h2 class="text-xl font-bold text-slate-800">一、案場與委託人基本資料</h2>
-          <p class="text-xs text-slate-500 mt-0.5">系統將依據勾選的「幾房、幾廳、幾衛、前後陽台」自動生成第三層查驗空間</p>
+          <p class="text-xs text-slate-500 mt-0.5">系統已自動生成流水編號，並可依格局配置動態展開空間項目</p>
         </div>
-        <span id="reportNoDisplay" class="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg border">
-          報告編號：GA-2027-001
-        </span>
+        <div class="text-right">
+          <span class="text-xs text-slate-500 block">流水編號 (自動生成)</span>
+          <span id="reportNoDisplay" class="text-sm font-mono font-extrabold bg-slate-100 text-slate-800 px-3 py-1 rounded-lg border border-slate-300">
+            GA-2027-001
+          </span>
+        </div>
       </div>
 
       <form id="propertyForm" onsubmit="handleBuildSpaces(event)" class="space-y-5">
@@ -173,8 +248,8 @@
             <input type="text" id="ownerName" required placeholder="例如：陳先生" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 outline-none focus:border-sky-500" />
           </div>
           <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">屋主聯絡電話</label>
-            <input type="tel" id="ownerPhone" placeholder="0988-123-456" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 outline-none focus:border-sky-500" />
+            <label class="block text-xs font-bold text-slate-700 mb-1">屋主聯絡電話 <span class="text-red-500">*</span></label>
+            <input type="tel" id="ownerPhone" required placeholder="例如：0988123456" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 outline-none focus:border-sky-500" />
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">建設公司</label>
@@ -212,7 +287,7 @@
         <div class="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-4">
           <h3 class="font-bold text-sm text-[#0f294a] flex items-center gap-1.5">
             <i data-lucide="layout-grid" class="w-4 h-4"></i>
-            <span>房屋格局配置（動態生成空間分頁）</span>
+            <span>房屋格局配置（依格局動態建立空間分頁）</span>
           </h3>
 
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -278,10 +353,10 @@
     </div>
   </main>
 
-  <!-- ==================== 第三層：分區查驗、缺失統計與雙報告 ==================== -->
+  <!-- ==================== 第三層：分區查驗、缺失統計、三方簽認 ==================== -->
   <main id="layer3" class="hidden flex-1 flex flex-col max-w-7xl w-full mx-auto px-2 sm:px-4 py-4">
     
-    <!-- 頂部空間導覽列（最右側固定為「缺失清單」） -->
+    <!-- 頂部空間導覽列 -->
     <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-2 mb-4 no-print">
       <div id="spaceTabsContainer" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
         <!-- JS 動態生成空間分頁按鈕 -->
@@ -311,1224 +386,14 @@
     </div>
   </main>
 
-  <!-- 隱藏的相機拍照輸入框 -->
-  <input type="file" id="cameraInput" accept="image/*" capture="environment" class="hidden" onchange="handlePhotoCaptured(event)" />
-
-  <!-- ==================== 報告預覽與列印 PDF 視窗 ==================== -->
-  <div id="reportModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 overflow-y-auto p-2 sm:p-6">
-    <div class="max-w-5xl mx-auto bg-white rounded-2xl shadow-2xl overflow-hidden print-container">
-      <!-- 預覽控制列（列印時自動隱藏） -->
-      <div class="bg-slate-800 text-white px-4 py-3 flex items-center justify-between no-print sticky top-0 z-10">
-        <div class="flex items-center gap-2">
-          <span id="modalReportTitle" class="font-bold text-sm sm:text-base">報告預覽</span>
-        </div>
-        <div class="flex items-center gap-2">
-          <button onclick="window.print()" class="bg-sky-500 hover:bg-sky-600 text-white font-bold px-4 py-1.5 rounded-lg text-sm flex items-center gap-1.5">
-            <i data-lucide="printer" class="w-4 h-4"></i>
-            <span>列印 / 另存 PDF</span>
-          </button>
-          <button onclick="closeReportModal()" class="bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-lg text-sm">
-            關閉
-          </button>
-        </div>
-      </div>
-
-      <!-- 報告正文內容區 -->
-      <div id="reportPrintArea" class="p-6 sm:p-10 bg-white text-slate-900">
-        <!-- JS 動態注入屋主報告或營造廠報告 -->
-      </div>
-    </div>
-  </div>
-
-  <script>
-    // =========================================================================
-    // 1. 模版標準檢驗項目資料庫（完全對應《住宅交屋檢驗報告-模版.pdf》）
-    // =========================================================================
-    const TEMPLATE_DB = {
-      system00: {
-        code: '00',
-        title: '全屋共用系統、合約圖說與車位檢驗',
-        metrics: [
-          { key: 'waterPressure', label: '靜水壓 (kg/cm²)', placeholder: '2.5' },
-          { key: 'waterPh', label: '水質 PH', placeholder: '7.2' },
-          { key: 'waterTds', label: 'TDS (ppm)', placeholder: '85' }
-        ],
-        items: [
-          { id: '0-1', name: '合約建材型號核對', desc: '廚具、衛浴、五金、門窗、磁磚品牌型號與合約一致', trade: '泥作/裝修' },
-          { id: '0-2', name: '竣工圖面與尺寸核對', desc: '水電圖(插座/弱電位置)與土建圖(隔間尺寸)', trade: '泥作' },
-          { id: '0-3', name: '地下室車位丈量', desc: '長×寬×限高尺寸丈量與合約比對', trade: '泥作' },
-          { id: '0-4', name: '總電箱與迴路標示', desc: '配電盤整線、線徑規格、NFB 無熔絲開關作動', trade: '機電' },
-          { id: '0-5', name: '漏電斷路器(ELB)', desc: '廚房、衛浴、陽台潮濕區 ELB 跳脫測試(<0.1秒)', trade: '機電' },
-          { id: '0-6', name: '弱電箱與緊急電源', desc: '網路/電視/電話訊號導通、ATS 緊急插座供電測試', trade: '機電' },
-          { id: '0-7', name: '全室水壓與水質檢測', desc: '靜水壓、PH值、TDS水質檢測', trade: '給排水' },
-          { id: '0-8', name: '進戶管與穿樑套管', desc: '進戶管材質、減壓閥、水錘吸收器、穿樑套管防火填塞', trade: '給排水' }
-        ]
-      },
-      living: {
-        code: '01',
-        title: '玄關與客餐廳空間',
-        metrics: [
-          { key: 'height', label: '實測淨高 (cm)', placeholder: '295' },
-          { key: 'noise', label: '環境噪音 (dB)', placeholder: '38' },
-          { key: 'hcho', label: '甲醛 (mg/m³)', placeholder: '0.02' }
-        ],
-        items: [
-          { id: '1-1', name: '玄關大門總檢', desc: '防火標章、隔音氣密膠條、門檻水平、門鎖門弓器五金', trade: '鋁窗/門扇' },
-          { id: '1-2', name: '緊急求救與對講機', desc: '室內對講機視訊通話、玄關緊急求救壓扣連線測試', trade: '機電' },
-          { id: '1-3', name: '落地窗/開窗噴水測試', desc: '外側灑水15分+熱像儀/水分計(含水率檢測)', trade: '鋁窗' },
-          { id: '1-4', name: '窗框水平與玻璃外觀', desc: '框體水平密合、紗窗紗線頭、玻璃厚度(mm)與刮傷', trade: '鋁窗' },
-          { id: '1-5', name: '天花板與維修孔', desc: '天花板平整裂痕、滲漏水斑、維修孔與消防灑水頭配置', trade: '木作/油漆' },
-          { id: '1-6', name: '樑柱牆面泥作與油漆', desc: '空心敲擊、轉角垂直度、油漆裂痕/波浪紋/髒污', trade: '泥作/油漆' },
-          { id: '1-7', name: '地坪磁磚/木地板', desc: '空鼓敲擊、平整度、刮痕缺損、填縫與踢腳板收邊', trade: '磁磚' },
-          { id: '1-8', name: '插座開關與冷氣排水', desc: '相位極性、電壓(V)、弱電孔、冷氣排水灌水測試', trade: '機電' }
-        ]
-      },
-      bedroom: {
-        code: '02',
-        title: '臥室空間',
-        metrics: [
-          { key: 'height', label: '實測淨高 (cm)', placeholder: '292' },
-          { key: 'moisture', label: '窗框含水率 (%)', placeholder: '8.5' },
-          { key: 'voltage', label: '插座電壓 (V)', placeholder: '110' }
-        ],
-        items: [
-          { id: '2-1', name: '房門與五金配件', desc: '門框水平密合、門片外觀、門鎖/門把/鉸鍊/門擋作動', trade: '木作/門扇' },
-          { id: '2-2', name: '窗框噴窗滲漏水測試', desc: '外側灑水15分+熱像儀/水分計掃描窗框角隅與窗台', trade: '鋁窗' },
-          { id: '2-3', name: '窗框水平與玻璃厚度', desc: '框體水平垂直、紗窗滑順度、玻璃厚度(mm)與外觀', trade: '鋁窗' },
-          { id: '2-4', name: '冷氣排水管測試', desc: '灌水測試排水順暢度、坡度及管口封閉防護', trade: '給排水' },
-          { id: '2-5', name: '天花板與消防偵煙器', desc: '天花板平整度、水斑水漬、偵煙器與灑水頭位置', trade: '木作/油漆' },
-          { id: '2-6', name: '樑柱牆面泥作與油漆', desc: '空心敲擊、轉角歪斜、油漆裂痕/色差/髒污', trade: '泥作/油漆' },
-          { id: '2-7', name: '地坪磁磚/木地板', desc: '空鼓敲擊、平整度、刮痕缺損與踢腳板收邊', trade: '磁磚' },
-          { id: '2-8', name: '插座開關與弱電孔', desc: '雙切開關功能、插座極性相位、網路與電視孔訊號', trade: '機電' }
-        ]
-      },
-      kitchen: {
-        code: '03',
-        title: '廚房空間',
-        metrics: [
-          { key: 'height', label: '實測淨高 (cm)', placeholder: '275' },
-          { key: 'moisture', label: '窗框含水率 (%)', placeholder: '9.0' },
-          { key: 'gasCheck', label: '瓦斯偵測', placeholder: '正常' }
-        ],
-        items: [
-          { id: '3-1', name: '窗框噴窗滲漏水測試', desc: '外側灑水15分+熱像儀/水分計掃描窗框四周', trade: '鋁窗' },
-          { id: '3-2', name: '瓦斯與消防偵測器', desc: '瓦斯偵測器遮斷測試、消防偵煙器與灑水頭功能', trade: '機電' },
-          { id: '3-3', name: '廚具三機外觀與功能', desc: '瓦斯爐/IH爐點火、排油煙機吸力、洗碗/烘碗機作動', trade: '機電/廚具' },
-          { id: '3-4', name: '櫥櫃抽屜與檯面外觀', desc: '櫃體門片鉸鍊緩衝、抽屜滑軌、人造石檯面與烤漆玻璃', trade: '木作/廚具' },
-          { id: '3-5', name: '水槽給排水與防溢流', desc: '水龍頭冷熱水、水槽蓄水滿溢測試、存水彎接縫防漏', trade: '給排水' },
-          { id: '3-6', name: '矽利康與收邊品質', desc: '檯面靠牆、水槽周邊矽利康施打平整度與防霉收邊', trade: '泥作/油漆' },
-          { id: '3-7', name: '壁地磚與管道間檢查', desc: '壁地磚空鼓裂痕、油漆平整度、排油煙管穿牆密閉性', trade: '磁磚' },
-          { id: '3-8', name: '專用迴路插座檢測', desc: '冰箱、電器櫃專用插座極性相位與漏電斷路器連動', trade: '機電' }
-        ]
-      },
-      bathroom: {
-        code: '04',
-        title: '衛浴空間',
-        metrics: [
-          { key: 'slope', label: '地坪坡度', placeholder: '順暢無積水' },
-          { key: 'wallMoisture', label: '隔間背牆含水率 (%)', placeholder: '7.8' }
-        ],
-        items: [
-          { id: '4-1', name: '地面排水管內視鏡', desc: '落水頭內視鏡探勘(確認無水泥塊、淤積或管壁破損)', trade: '給排水' },
-          { id: '4-2', name: '窗框噴窗與暖風機', desc: '衛浴窗框噴水測試、暖風機/抽風機吸力與逆止閥', trade: '鋁窗/機電' },
-          { id: '4-3', name: '壁地磚空鼓與外觀', desc: '壁磚與地磚空鼓敲擊、龜裂、刮痕、缺損與填縫品質', trade: '磁磚' },
-          { id: '4-4', name: '地面放水與洩水坡度', desc: '全區地面放水測試，確認水流向落水頭且無局部積水', trade: '泥作/磁磚' },
-          { id: '4-5', name: '淋浴間與隔間背牆', desc: '淋浴拉門噴水防滲、牆面噴水測試、隔間背牆水分檢測', trade: '鋁窗/泥作' },
-          { id: '4-6', name: '門檻止水與淹水評估', desc: '乾濕區門檻與衛浴大門門檻止水測試(防滲至外部地板)', trade: '泥作' },
-          { id: '4-7', name: '馬桶與面盆浴櫃總檢', desc: '馬桶沖水與底座穩固、面盆溢水與排水、鏡浴櫃五金', trade: '給排水' },
-          { id: '4-8', name: '浴缸/花灑與天花板', desc: '浴缸蓄水排水與檢修孔、花灑冷熱水、天花板與維修孔', trade: '給排水/木作' }
-        ]
-      },
-      balcony: {
-        code: '05',
-        title: '陽台空間',
-        metrics: [
-          { key: 'slope', label: '地坪坡度', placeholder: '順暢' },
-          { key: 'waterTight', label: '門框水密', placeholder: '正常' }
-        ],
-        items: [
-          { id: '5-1', name: '地面排水管內視鏡', desc: '陽台落水頭內視鏡檢查(無泥沙堵塞或管線脫落)', trade: '給排水' },
-          { id: '5-2', name: '地面放水與洩水坡度', desc: '陽台地面放水測試，確認排水順暢不積水、不倒灌', trade: '泥作/磁磚' },
-          { id: '5-3', name: '三合一通風門總檢', desc: '門框水平密合、門檻收邊、門鎖鉸鍊、玻璃厚度(mm)', trade: '鋁窗' },
-          { id: '5-4', name: '紗門與矽利康收邊', desc: '三合一門紗網密合度、外框四周防水矽利康施打品質', trade: '鋁窗' },
-          { id: '5-5', name: '冷氣排水與瓦斯穿牆', desc: '冷氣排水管測試、瓦斯管穿牆套管位置與防漏密封', trade: '給排水' },
-          { id: '5-6', name: '水龍頭與洗衣機給排水', desc: '陽台水龍頭水壓與排水順暢度、防水插座相位與防護蓋', trade: '給排水/機電' },
-          { id: '5-7', name: '曬衣架/欄杆/燈具', desc: '電動或手搖曬衣架升降功能、欄杆穩固度、防水燈罩', trade: '機電/鐵件' },
-          { id: '5-8', name: '陽台壁磚與地磚外觀', desc: '壁磚與地磚空鼓敲擊、裂痕、缺損與填縫狀況', trade: '磁磚' }
-        ]
-      }
-    };
-
-    // =========================================================================
-    // 2. IndexedDB 離線優先儲存引擎（支援大容量的照片離線暫存與自動雲端同步隊列）
-    // =========================================================================
-    const DB_NAME = 'GaoAnInspectionDB';
-    const DB_VERSION = 1;
-    let idb = null;
-
-    function initIndexedDB() {
-      return new Promise((resolve, reject) => {
-        const request = indexedDB.open(DB_NAME, DB_VERSION);
-        request.onupgradeneeded = (e) => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains('cases')) {
-            db.createObjectStore('cases', { keyPath: 'id' });
-          }
-        };
-        request.onsuccess = (e) => {
-          idb = e.target.result;
-          resolve(idb);
-        };
-        request.onerror = (e) => reject(e.target.error);
-      });
-    }
-
-    async function saveStateToLocal() {
-      appState.updatedAt = new Date().toISOString();
-      appState.syncStatus = navigator.onLine ? 'synced' : 'pending';
-      updateSyncUI();
-
-      if (!idb) await initIndexedDB();
-      return new Promise((resolve) => {
-        const tx = idb.transaction(['cases'], 'readwrite');
-        tx.objectStore('cases').put({ id: 'current_case', data: appState });
-        tx.oncomplete = () => {
-          // 若處於連線狀態且已設定 Firebase，會在此觸發雲端背景同步
-          if (navigator.onLine) {
-            syncToCloudEngine();
-          }
-          resolve();
-        };
-      });
-    }
-
-    async function loadStateFromLocal() {
-      if (!idb) await initIndexedDB();
-      return new Promise((resolve) => {
-        const tx = idb.transaction(['cases'], 'readonly');
-        const req = tx.objectStore('cases').get('current_case');
-        req.onsuccess = () => resolve(req.result ? req.result.data : null);
-        req.onerror = () => resolve(null);
-      });
-    }
-
-    // 雲端同步引擎預留接口（填入 Firebase Config 後自動啟用雲端同步）
-    async function syncToCloudEngine() {
-      // 模擬同步延遲，實際串接 Firebase Firestore + Storage 時替換此區塊
-      console.log('[GaoAn Cloud Sync] 資料已準備就緒，本機 IndexedDB 完整備份完成。');
-    }
-
-    function updateSyncUI() {
-      const badge = document.getElementById('syncBadge');
-      const dot = document.getElementById('syncDot');
-      const text = document.getElementById('syncText');
-
-      if (!navigator.onLine) {
-        badge.className = 'cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-500/20 text-amber-200 border border-amber-400/40';
-        dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
-        text.textContent = '離線暫存中・照片已存手機';
-      } else {
-        badge.className = 'cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-200 border border-emerald-400/30';
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-        text.textContent = '已連線・資料已同步儲存';
-      }
-    }
-
-    window.addEventListener('online', () => {
-      saveStateToLocal();
-    });
-    window.addEventListener('offline', () => {
-      updateSyncUI();
-    });
-
-    function manualSync() {
-      if (!navigator.onLine) {
-        alert('目前手機處於無網路狀態，所有照片與勾選紀錄已安全暫存於手機本機空間，待恢復網路後將自動同步！');
-      } else {
-        saveStateToLocal();
-        alert('本機離線資料庫與雲端狀態已完成確認同步！');
-      }
-    }
-
-    // =========================================================================
-    // 3. 應用程式狀態管理
-    // =========================================================================
-    let appState = {
-      currentLayer: 1,
-      activeSpaceId: '',
-      inspector: { name: '', group: 'A組', id: '', phone: '' },
-      property: {
-        reportNo: 'GA-2027-001',
-        projectName: '',
-        unitFloor: '',
-        ownerName: '',
-        ownerPhone: '',
-        builderName: '',
-        siteStaff: '',
-        inspectDate: new Date().toISOString().split('T')[0],
-        inspectStage: '初驗',
-        grossArea: '',
-        netArea: '',
-        roomCount: 3,
-        hallCount: 2,
-        bathCount: 2,
-        hasKitchen: 1,
-        hasFrontBalcony: true,
-        hasBackBalcony: true,
-        hasStudyRoom: false
-      },
-      spaces: [], // 動態建立的空間陣列
-      specialNotes: ''
-    };
-
-    let pendingPhotoTarget = null; // { spaceIdx, itemIdx, type: 'before' | 'after' }
-
-    // 初始化載入
-    window.addEventListener('DOMContentLoaded', async () => {
-      lucide.createIcons();
-      updateSyncUI();
-      const saved = await loadStateFromLocal();
-      if (saved && saved.inspector && saved.inspector.name) {
-        appState = saved;
-        restoreFormInputs();
-        goToLayer(appState.currentLayer || 1);
-      }
-    });
-
-    function restoreFormInputs() {
-      document.getElementById('inspectorName').value = appState.inspector.name || '';
-      document.getElementById('inspectorGroup').value = appState.inspector.group || 'A組';
-      document.getElementById('inspectorId').value = appState.inspector.id || '';
-      document.getElementById('inspectorPhone').value = appState.inspector.phone || '';
-
-      const p = appState.property;
-      document.getElementById('projectName').value = p.projectName || '';
-      document.getElementById('unitFloor').value = p.unitFloor || '';
-      document.getElementById('ownerName').value = p.ownerName || '';
-      document.getElementById('ownerPhone').value = p.ownerPhone || '';
-      document.getElementById('builderName').value = p.builderName || '';
-      document.getElementById('siteStaff').value = p.siteStaff || '';
-      document.getElementById('inspectDate').value = p.inspectDate || '';
-      document.getElementById('inspectStage').value = p.inspectStage || '初驗';
-      document.getElementById('grossArea').value = p.grossArea || '';
-      document.getElementById('netArea').value = p.netArea || '';
-      document.getElementById('roomCount').value = p.roomCount || 3;
-      document.getElementById('hallCount').value = p.hallCount || 2;
-      document.getElementById('bathCount').value = p.bathCount || 2;
-      document.getElementById('hasKitchen').value = p.hasKitchen ?? 1;
-      document.getElementById('hasFrontBalcony').checked = !!p.hasFrontBalcony;
-      document.getElementById('hasBackBalcony').checked = !!p.hasBackBalcony;
-      document.getElementById('hasStudyRoom').checked = !!p.hasStudyRoom;
-    }
-
-    function goToLayer(layerNum) {
-      if (layerNum >= 2 && !appState.inspector.name) {
-        alert('請先完成第一層檢驗人員註冊！');
-        return;
-      }
-      if (layerNum === 3 && appState.spaces.length === 0) {
-        alert('請先完成第二層房屋格局設定！');
-        return;
-      }
-
-      appState.currentLayer = layerNum;
-      document.getElementById('layer1').classList.toggle('hidden', layerNum !== 1);
-      document.getElementById('layer2').classList.toggle('hidden', layerNum !== 2);
-      document.getElementById('layer3').classList.toggle('hidden', layerNum !== 3);
-      document.getElementById('btnLogout').classList.toggle('hidden', layerNum === 1);
-
-      // 更新頂部步驟樣式
-      [1, 2, 3].forEach(n => {
-        const tab = document.getElementById(`step${n}Tab`);
-        const circle = tab.querySelector('span:first-child');
-        if (n === layerNum) {
-          tab.className = 'flex items-center gap-1.5 font-bold text-sky-300';
-          circle.className = 'w-5 h-5 rounded-full bg-sky-500 text-white flex items-center justify-center text-[11px]';
-        } else {
-          tab.className = 'flex items-center gap-1.5 text-slate-300';
-          circle.className = 'w-5 h-5 rounded-full bg-white/20 text-white flex items-center justify-center text-[11px]';
-        }
-      });
-
-      if (layerNum === 3) {
-        renderLayer3();
-      }
-      saveStateToLocal();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
-
-    function resetToLayer1() {
-      goToLayer(1);
-    }
-
-    // 第一層送出
-    function handleRegister(e) {
-      e.preventDefault();
-      appState.inspector = {
-        name: document.getElementById('inspectorName').value.trim(),
-        group: document.getElementById('inspectorGroup').value,
-        id: document.getElementById('inspectorId').value.trim() || 'GA-001',
-        phone: document.getElementById('inspectorPhone').value.trim()
-      };
-      goToLayer(2);
-    }
-
-    // 一鍵範例數據（方便客戶立即體驗完整照片與缺失效果）
-    function quickDemoLogin() {
-      appState.inspector = { name: '林建宏', group: 'A組', id: 'GA-088', phone: '0912-345-678' };
-      appState.property = {
-        reportNo: 'GA-2027-088',
-        projectName: '高安科技御景',
-        unitFloor: 'A棟 12樓之3',
-        ownerName: '陳志明 先生',
-        ownerPhone: '0988-765-432',
-        builderName: '宏泰建築營造股份有限公司',
-        siteStaff: '王主任',
-        inspectDate: new Date().toISOString().split('T')[0],
-        inspectStage: '初驗',
-        grossArea: '43.5',
-        netArea: '27.2',
-        roomCount: 3,
-        hallCount: 2,
-        bathCount: 2,
-        hasKitchen: 1,
-        hasFrontBalcony: true,
-        hasBackBalcony: true,
-        hasStudyRoom: false
-      };
-      restoreFormInputs();
-      buildSpacesFromProperty();
-
-      // 預設填入幾筆真實範例缺失與模擬照片
-      const livingSpace = appState.spaces.find(s => s.id === 'living');
-      if (livingSpace) {
-        livingSpace.metricValues = { height: '296', noise: '37', hcho: '0.02' };
-        livingSpace.items[2].status = 'fail'; // 落地窗噴水
-        livingSpace.items[2].location = '客廳落地窗右下角框隅';
-        livingSpace.items[2].note = '灑水15分鐘後熱像儀顯示角隅滲水，含水率達28.5%，建議重新施打耐候矽利康。';
-        livingSpace.items[2].photoBefore = createMockInspectionImage('客廳落地窗滲水熱像圖', '#ef4444');
-
-        livingSpace.items[6].status = 'fail'; // 地坪磁磚空鼓
-        livingSpace.items[6].location = '玄關入口處第3塊地磚';
-        livingSpace.items[6].note = '打診棒敲擊有明顯空心聲（空鼓面積約40%），建議灌注環氧樹脂或更換地磚。';
-        livingSpace.items[6].photoBefore = createMockInspectionImage('玄關地磚空鼓標記', '#f59e0b');
-      }
-
-      const masterBath = appState.spaces.find(s => s.id === 'bath_1');
-      if (masterBath) {
-        masterBath.metricValues = { slope: '局部積水', wallMoisture: '16.2' };
-        masterBath.items[0].status = 'fail'; // 排水管內視鏡
-        masterBath.items[0].location = '主臥衛浴淋浴區落水頭';
-        masterBath.items[0].note = '內視鏡探勘管內有殘留水泥塊淤積，影響排水流速，需清除管內異物。';
-        masterBath.items[0].photoBefore = createMockInspectionImage('排水管內視鏡水泥淤積', '#3b82f6');
-      }
-
-      const sys00 = appState.spaces.find(s => s.id === 'system00');
-      if (sys00) {
-        sys00.metricValues = { waterPressure: '2.6', waterPh: '7.3', waterTds: '82' };
-        sys00.items[4].status = 'fail'; // 漏電斷路器
-        sys00.items[4].location = '總電箱廚房專用迴路 ELB';
-        sys00.items[4].note = '測試儀器觸發漏電測試未正常跳脫，請水電廠商更換合格 ELB 斷路器。';
-        sys00.items[4].photoBefore = createMockInspectionImage('總電箱ELB測試異常', '#dc2626');
-      }
-
-      goToLayer(3);
-    }
-
-    function createMockInspectionImage(label, color) {
-      const canvas = document.createElement('canvas');
-      canvas.width = 480;
-      canvas.height = 360;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#1e293b';
-      ctx.fillRect(0, 0, 480, 360);
-      ctx.strokeStyle = color;
-      ctx.lineWidth = 8;
-      ctx.strokeRect(20, 20, 440, 320);
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.arc(240, 155, 45, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 22px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('高安科技檢驗・現場存證', 240, 240);
-      ctx.font = '18px sans-serif';
-      ctx.fillStyle = '#cbd5e1';
-      ctx.fillText(label, 240, 275);
-      return canvas.toDataURL('image/jpeg', 0.8);
-    }
-
-    // 第二層送出：動態生成空間結構
-    function handleBuildSpaces(e) {
-      e.preventDefault();
-      appState.property = {
-        ...appState.property,
-        projectName: document.getElementById('projectName').value.trim(),
-        unitFloor: document.getElementById('unitFloor').value.trim(),
-        ownerName: document.getElementById('ownerName').value.trim(),
-        ownerPhone: document.getElementById('ownerPhone').value.trim(),
-        builderName: document.getElementById('builderName').value.trim(),
-        siteStaff: document.getElementById('siteStaff').value.trim(),
-        inspectDate: document.getElementById('inspectDate').value,
-        inspectStage: document.getElementById('inspectStage').value,
-        grossArea: document.getElementById('grossArea').value,
-        netArea: document.getElementById('netArea').value,
-        roomCount: parseInt(document.getElementById('roomCount').value, 10),
-        hallCount: parseInt(document.getElementById('hallCount').value, 10),
-        bathCount: parseInt(document.getElementById('bathCount').value, 10),
-        hasKitchen: parseInt(document.getElementById('hasKitchen').value, 10),
-        hasFrontBalcony: document.getElementById('hasFrontBalcony').checked,
-        hasBackBalcony: document.getElementById('hasBackBalcony').checked,
-        hasStudyRoom: document.getElementById('hasStudyRoom').checked
-      };
-      buildSpacesFromProperty();
-      goToLayer(3);
-    }
-
-    function buildSpacesFromProperty() {
-      const p = appState.property;
-      const newSpaces = [];
-
-      const cloneTemplate = (tplKey, id, customName) => {
-        const tpl = TEMPLATE_DB[tplKey];
-        const metricValues = {};
-        tpl.metrics.forEach(m => metricValues[m.key] = '');
-        return {
-          id,
-          code: tpl.code,
-          name: customName,
-          metricsDef: tpl.metrics,
-          metricValues,
-          items: tpl.items.map(it => ({
-            ...it,
-            status: 'pass', // 預設合格，現場發現異常點選不合格
-            location: '',
-            note: '',
-            photoBefore: '',
-            photoAfter: '',
-            recheckDate: ''
-          }))
-        };
-      };
-
-      // 00. 全屋系統
-      newSpaces.push(cloneTemplate('system00', 'system00', '00.全屋系統'));
-
-      // 01. 客餐廳
-      const hallLabel = p.hallCount === 2 ? '01.客廳與餐廳' : '01.玄關與客廳';
-      newSpaces.push(cloneTemplate('living', 'living', hallLabel));
-
-      // 03. 廚房
-      if (p.hasKitchen === 1) {
-        newSpaces.push(cloneTemplate('kitchen', 'kitchen', '廚房空間'));
-      }
-
-      // 02. 主臥與次臥
-      const roomNames = ['主臥室', '臥室一', '臥室二', '臥室三'];
-      for (let i = 0; i < p.roomCount; i++) {
-        newSpaces.push(cloneTemplate('bedroom', `room_${i + 1}`, roomNames[i] || `臥室${i}`));
-      }
-
-      // 書房/更衣室
-      if (p.hasStudyRoom) {
-        newSpaces.push(cloneTemplate('bedroom', 'study_room', '更衣室/書房'));
-      }
-
-      // 04. 衛浴
-      for (let b = 0; b < p.bathCount; b++) {
-        const bName = b === 0 ? '主臥衛浴' : (b === 1 ? '公共衛浴' : `衛浴${b + 1}`);
-        newSpaces.push(cloneTemplate('bathroom', `bath_${b + 1}`, bName));
-      }
-
-      // 05. 前後陽台
-      if (p.hasFrontBalcony) {
-        newSpaces.push(cloneTemplate('balcony', 'balcony_front', '前陽台'));
-      }
-      if (p.hasBackBalcony) {
-        newSpaces.push(cloneTemplate('balcony', 'balcony_back', '後工作陽台'));
-      }
-
-      appState.spaces = newSpaces;
-      appState.activeSpaceId = newSpaces[0].id;
-    }
-
-    // =========================================================================
-    // 4. 第三層：渲染空間分頁列、查驗表格與缺失統計清單
-    // =========================================================================
-    function getAllDefects() {
-      const defects = [];
-      let counter = 1;
-      appState.spaces.forEach((space, sIdx) => {
-        space.items.forEach((item, iIdx) => {
-          if (item.status === 'fail') {
-            const defCode = `DEF-${String(counter).padStart(3, '0')}`;
-            counter++;
-            defects.push({
-              defCode,
-              spaceIdx: sIdx,
-              itemIdx: iIdx,
-              spaceName: space.name,
-              itemId: item.id,
-              itemName: item.name,
-              trade: item.trade,
-              location: item.location || space.name,
-              note: item.note || item.desc,
-              photoBefore: item.photoBefore,
-              photoAfter: item.photoAfter,
-              resolved: !!item.photoAfter
-            });
-          }
-        });
-      });
-      return defects;
-    }
-
-    function renderLayer3() {
-      const tabsContainer = document.getElementById('spaceTabsContainer');
-      const allDefects = getAllDefects();
-
-      let tabsHtml = appState.spaces.map(sp => {
-        const failCount = sp.items.filter(i => i.status === 'fail').length;
-        const isActive = appState.activeSpaceId === sp.id;
-        return `
-          <button onclick="switchSpaceTab('${sp.id}')"
-            class="shrink-0 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center gap-1.5 border ${
-              isActive
-                ? 'bg-[#0f294a] text-white border-[#0f294a] shadow-sm'
-                : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
-            }">
-            <span>${sp.name}</span>
-            ${failCount > 0 ? `<span class="px-1.5 py-0.2 rounded-full text-[11px] ${isActive ? 'bg-red-500 text-white' : 'bg-red-100 text-red-700'}">${failCount}</span>` : ''}
-          </button>
-        `;
-      }).join('');
-
-      // 最後一欄固定為「缺失清單」
-      const isDefectTab = appState.activeSpaceId === 'DEFECT_SUMMARY';
-      tabsHtml += `
-        <button onclick="switchSpaceTab('DEFECT_SUMMARY')"
-          class="shrink-0 ml-auto px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center gap-1.5 border ${
-            isDefectTab
-              ? 'bg-red-600 text-white border-red-600 shadow-sm'
-              : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
-          }">
-          <i data-lucide="alert-triangle" class="w-4 h-4"></i>
-          <span>缺失清單</span>
-          <span class="px-2 py-0.5 rounded-full text-xs font-extrabold ${isDefectTab ? 'bg-white text-red-600' : 'bg-red-600 text-white'}">
-            ${allDefects.length}
-          </span>
+  <!-- 密碼重設 Modal -->
+  <div id="resetModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl p-6 max-w-md w-full">
+      <div class="flex justify-between items-center pb-3 border-b border-slate-200 mb-4">
+        <h3 class="font-bold text-lg text-slate-800 flex items-center gap-2">
+          <i data-lucide="key-round" class="w-5 h-5 text-sky-600"></i>
+          <span>重設密碼</span>
+        </h3>
+        <button onclick="hideResetModal()" class="text-slate-400 hover:text-slate-600">
+          <i data-lucide="x" class="w-5 h-5"></i>
         </button>
-      `;
-
-      tabsContainer.innerHTML = tabsHtml;
-
-      if (isDefectTab) {
-        renderDefectSummaryView(allDefects);
-      } else {
-        renderSpaceInspectionTable();
-      }
-      lucide.createIcons();
-    }
-
-    function switchSpaceTab(id) {
-      appState.activeSpaceId = id;
-      renderLayer3();
-    }
-
-    // 渲染單一空間的查驗表格（右二現況拍照、右一改善後核銷）
-    function renderSpaceInspectionTable() {
-      const workspace = document.getElementById('inspectionWorkspace');
-      const spaceIdx = appState.spaces.findIndex(s => s.id === appState.activeSpaceId);
-      if (spaceIdx === -1) return;
-      const space = appState.spaces[spaceIdx];
-
-      // 空間實測數據輸入列
-      const metricsHtml = space.metricsDef.map(m => `
-        <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
-          <label class="text-xs font-bold text-slate-600 whitespace-nowrap">${m.label}：</label>
-          <input type="text" value="${space.metricValues[m.key] || ''}" placeholder="${m.placeholder}"
-            onchange="updateMetricValue(${spaceIdx}, '${m.key}', this.value)"
-            class="w-24 text-xs font-bold text-[#0f294a] bg-white px-2 py-1 rounded border border-slate-300 outline-none" />
-        </div>
-      `).join('');
-
-      const rowsHtml = space.items.map((item, itemIdx) => {
-        const isFail = item.status === 'fail';
-        return `
-          <tr class="${isFail ? 'bg-red-50/60' : 'hover:bg-slate-50'} border-b border-slate-200 transition">
-            <td class="p-3 align-top">
-              <div class="flex items-center gap-1.5">
-                <span class="text-xs font-mono font-bold text-slate-400">${item.id}</span>
-                <span class="font-bold text-sm text-slate-800">${item.name}</span>
-                <span class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">${item.trade}</span>
-              </div>
-              <p class="text-xs text-slate-500 mt-1">${item.desc}</p>
-
-              ${isFail ? `
-                <div class="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 bg-white p-2.5 rounded-xl border border-red-200">
-                  <div>
-                    <label class="block text-[11px] font-bold text-red-700 mb-0.5">異常具體位置（紙膠帶標示）</label>
-                    <input type="text" value="${item.location}" placeholder="例如：窗框右下角"
-                      onchange="updateItemField(${spaceIdx}, ${itemIdx}, 'location', this.value)"
-                      class="w-full text-xs px-2.5 py-1.5 rounded border border-slate-300 outline-none" />
-                  </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-red-700 mb-0.5">狀況描述與修繕建議</label>
-                    <input type="text" value="${item.note}" placeholder="例如：灑水滲水，需重打矽利康"
-                      onchange="updateItemField(${spaceIdx}, ${itemIdx}, 'note', this.value)"
-                      class="w-full text-xs px-2.5 py-1.5 rounded border border-slate-300 outline-none" />
-                  </div>
-                </div>
-              ` : ''}
-            </td>
-
-            <!-- 判定結果：合格 / 不合格 -->
-            <td class="p-3 align-top text-center whitespace-nowrap">
-              <div class="inline-flex rounded-lg border border-slate-300 overflow-hidden">
-                <button type="button" onclick="setItemStatus(${spaceIdx}, ${itemIdx}, 'pass')"
-                  class="px-3 py-1.5 text-xs font-bold transition ${
-                    !isFail ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'
-                  }">
-                  合格
-                </button>
-                <button type="button" onclick="setItemStatus(${spaceIdx}, ${itemIdx}, 'fail')"
-                  class="px-3 py-1.5 text-xs font-bold transition ${
-                    isFail ? 'bg-red-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'
-                  }">
-                  不合格
-                </button>
-              </div>
-            </td>
-
-            <!-- 右二欄：現況拍照（初驗存證） -->
-            <td class="p-3 align-top text-center w-32">
-              ${item.photoBefore ? `
-                <div class="relative group inline-block">
-                  <img src="${item.photoBefore}" class="w-20 h-16 object-cover rounded-lg border border-slate-300 shadow-sm mx-auto" />
-                  <button onclick="triggerCamera(${spaceIdx}, ${itemIdx}, 'before')"
-                    class="mt-1 text-[11px] text-sky-700 font-bold underline block mx-auto">
-                    重拍現況
-                  </button>
-                </div>
-              ` : `
-                <button type="button" onclick="triggerCamera(${spaceIdx}, ${itemIdx}, 'before')"
-                  class="w-full py-2 px-2 rounded-xl border border-dashed border-sky-400 bg-sky-50/70 hover:bg-sky-100 text-[#0f294a] flex flex-col items-center justify-center gap-1 transition">
-                  <i data-lucide="camera" class="w-4 h-4 text-sky-600"></i>
-                  <span class="text-[11px] font-bold">現況拍照</span>
-                </button>
-              `}
-            </td>
-
-            <!-- 右一欄：改善後拍照核銷（複驗確認） -->
-            <td class="p-3 align-top text-center w-32">
-              ${item.photoAfter ? `
-                <div class="relative inline-block">
-                  <img src="${item.photoAfter}" class="w-20 h-16 object-cover rounded-lg border-2 border-emerald-500 shadow-sm mx-auto" />
-                  <span class="inline-block mt-1 px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded text-[10px] font-bold">已核銷</span>
-                </div>
-              ` : `
-                <button type="button" onclick="triggerCamera(${spaceIdx}, ${itemIdx}, 'after')"
-                  class="w-full py-2 px-2 rounded-xl border border-dashed ${
-                    isFail ? 'border-emerald-500 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-900' : 'border-slate-300 bg-slate-50 text-slate-400'
-                  } flex flex-col items-center justify-center gap-1 transition">
-                  <i data-lucide="check-square" class="w-4 h-4"></i>
-                  <span class="text-[11px] font-bold">改善後核銷</span>
-                </button>
-              `}
-            </td>
-          </tr>
-        `;
-      }).join('');
-
-      workspace.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 mb-4">
-          <div>
-            <h2 class="text-lg font-extrabold text-[#0f294a]">【${space.code}】${space.name}</h2>
-            <p class="text-xs text-slate-500">點選「不合格」可填寫紙膠帶位置與異常描述；右二欄拍現況、右一欄拍改善後核銷</p>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            ${metricsHtml}
-          </div>
-        </div>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse min-w-[680px]">
-            <thead>
-              <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-y border-slate-200">
-                <th class="p-3 font-bold">檢驗項目與重點</th>
-                <th class="p-3 font-bold text-center w-32">判定結果</th>
-                <th class="p-3 font-bold text-center w-32 bg-sky-50 text-[#0f294a]">現況存證 (右二)</th>
-                <th class="p-3 font-bold text-center w-32 bg-emerald-50 text-emerald-900">改善後核銷 (右一)</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${rowsHtml}
-            </tbody>
-          </table>
-        </div>
-      `;
-    }
-
-    // 渲染最後一欄：「缺失清單（按工種別統計與分類）」
-    function renderDefectSummaryView(allDefects) {
-      const workspace = document.getElementById('inspectionWorkspace');
-
-      // 按工種分組統計
-      const tradeGroups = {};
-      allDefects.forEach(d => {
-        if (!tradeGroups[d.trade]) tradeGroups[d.trade] = [];
-        tradeGroups[d.trade].push(d);
-      });
-
-      const resolvedCount = allDefects.filter(d => d.resolved).length;
-      const pendingCount = allDefects.length - resolvedCount;
-
-      const tradeBadgesHtml = Object.keys(tradeGroups).map(trade => `
-        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex items-center justify-between">
-          <span class="font-bold text-sm text-slate-700">${trade}</span>
-          <span class="bg-[#0f294a] text-white text-xs font-extrabold px-2.5 py-1 rounded-full">${tradeGroups[trade].length} 項</span>
-        </div>
-      `).join('');
-
-      let groupedListHtml = '';
-      if (allDefects.length === 0) {
-        groupedListHtml = `
-          <div class="text-center py-12 bg-emerald-50/50 rounded-2xl border border-emerald-200">
-            <i data-lucide="award" class="w-12 h-12 text-emerald-600 mx-auto mb-2"></i>
-            <h3 class="font-bold text-emerald-900">全屋目前無任何缺失紀錄！</h3>
-            <p class="text-xs text-emerald-700 mt-1">若現場發現異常，請於各空間分頁將該項目切換為「不合格」。</p>
-          </div>
-        `;
-      } else {
-        groupedListHtml = Object.entries(tradeGroups).map(([trade, list]) => `
-          <div class="mb-6 border border-slate-200 rounded-xl overflow-hidden">
-            <div class="bg-[#0f294a] text-white px-4 py-2.5 flex items-center justify-between">
-              <span class="font-bold text-sm">工種分類：【${trade}】</span>
-              <span class="text-xs bg-white/20 px-2.5 py-0.5 rounded-full">共 ${list.length} 項缺失</span>
-            </div>
-            <div class="divide-y divide-slate-200">
-              ${list.map(d => `
-                <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white">
-                  <div class="space-y-1 flex-1">
-                    <div class="flex items-center gap-2 flex-wrap">
-                      <span class="font-mono text-xs font-extrabold bg-red-100 text-red-700 px-2 py-0.5 rounded">${d.defCode}</span>
-                      <span class="text-xs font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">${d.spaceName}</span>
-                      <span class="font-bold text-sm text-slate-800">${d.itemName}</span>
-                      ${d.resolved
-                        ? '<span class="text-[11px] bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded">✓ 已拍照核銷</span>'
-                        : '<span class="text-[11px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded">待營造改善</span>'}
-                    </div>
-                    <p class="text-xs text-slate-600"><strong>位置：</strong>${d.location}</p>
-                    <p class="text-xs text-slate-600"><strong>說明：</strong>${d.note}</p>
-                  </div>
-                  <div class="flex items-center gap-2 shrink-0">
-                    ${d.photoBefore ? `<img src="${d.photoBefore}" class="w-16 h-14 object-cover rounded border border-slate-300" title="初驗現況" />` : ''}
-                    ${d.photoAfter ? `<img src="${d.photoAfter}" class="w-16 h-14 object-cover rounded border-2 border-emerald-500" title="改善後核銷" />` : ''}
-                    <button onclick="triggerCamera(${d.spaceIdx}, ${d.itemIdx}, 'after')"
-                      class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
-                      ${d.photoAfter ? '重拍核銷' : '拍照核銷'}
-                    </button>
-                  </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>
-        `).join('');
-      }
-
-      workspace.innerHTML = `
-        <div class="pb-4 border-b border-slate-200 mb-5">
-          <h2 class="text-lg font-extrabold text-[#0f294a]">全戶缺失統計總覽（依工種別自動歸納）</h2>
-          <div class="grid grid-cols-3 gap-3 mt-3">
-            <div class="bg-red-50 border border-red-200 rounded-xl p-3 text-center">
-              <div class="text-xs text-red-700 font-bold">全戶缺失總計</div>
-              <div class="text-2xl font-black text-red-600 mt-0.5">${allDefects.length} <span class="text-xs font-normal">項</span></div>
-            </div>
-            <div class="bg-amber-50 border border-amber-200 rounded-xl p-3 text-center">
-              <div class="text-xs text-amber-700 font-bold">待營造改善</div>
-              <div class="text-2xl font-black text-amber-600 mt-0.5">${pendingCount} <span class="text-xs font-normal">項</span></div>
-            </div>
-            <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-center">
-              <div class="text-xs text-emerald-700 font-bold">複驗已核銷</div>
-              <div class="text-2xl font-black text-emerald-600 mt-0.5">${resolvedCount} <span class="text-xs font-normal">項</span></div>
-            </div>
-          </div>
-
-          ${allDefects.length > 0 ? `
-            <div class="mt-4">
-              <div class="text-xs font-bold text-slate-500 mb-2">各工種缺失件數統計：</div>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                ${tradeBadgesHtml}
-              </div>
-            </div>
-          ` : ''}
-        </div>
-
-        ${groupedListHtml}
-      `;
-    }
-
-    // 互動更新函式
-    function updateMetricValue(spaceIdx, key, val) {
-      appState.spaces[spaceIdx].metricValues[key] = val;
-      saveStateToLocal();
-    }
-
-    function setItemStatus(spaceIdx, itemIdx, status) {
-      appState.spaces[spaceIdx].items[itemIdx].status = status;
-      renderLayer3();
-      saveStateToLocal();
-    }
-
-    function updateItemField(spaceIdx, itemIdx, field, val) {
-      appState.spaces[spaceIdx].items[itemIdx][field] = val;
-      saveStateToLocal();
-    }
-
-    // =========================================================================
-    // 5. 拍照系統與自動壓縮（節省手機離線空間與雲端流量）
-    // =========================================================================
-    function triggerCamera(spaceIdx, itemIdx, type) {
-      pendingPhotoTarget = { spaceIdx, itemIdx, type };
-      const input = document.getElementById('cameraInput');
-      input.value = '';
-      input.click();
-    }
-
-    function handlePhotoCaptured(e) {
-      const file = e.target.files[0];
-      if (!file || !pendingPhotoTarget) return;
-
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const img = new Image();
-        img.onload = () => {
-          // 自動壓縮至最大寬度 1024px，確保離線可儲存數百張照片不卡頓
-          const maxW = 1024;
-          let w = img.width;
-          let h = img.height;
-          if (w > maxW) {
-            h = Math.round((h * maxW) / w);
-            w = maxW;
-          }
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-
-          // 壓上時間浮水印
-          ctx.fillStyle = 'rgba(15, 41, 74, 0.75)';
-          ctx.fillRect(0, h - 32, w, 32);
-          ctx.fillStyle = '#ffffff';
-          ctx.font = 'bold 14px sans-serif';
-          const stamp = `高安科技檢驗 | ${new Date().toLocaleString('zh-TW')}`;
-          ctx.fillText(stamp, 12, h - 11);
-
-          const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.78);
-          const { spaceIdx, itemIdx, type } = pendingPhotoTarget;
-          const item = appState.spaces[spaceIdx].items[itemIdx];
-
-          if (type === 'before') {
-            item.photoBefore = compressedDataUrl;
-            item.status = 'fail'; // 拍攝現況異常照自動標記為不合格
-          } else {
-            item.photoAfter = compressedDataUrl;
-            item.recheckDate = new Date().toISOString().split('T')[0];
-          }
-
-          renderLayer3();
-          saveStateToLocal();
-        };
-        img.src = event.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    // =========================================================================
-    // 6. 雙版本報告生成器（完全對齊《住宅交屋檢驗報告-模版.pdf》）
-    // =========================================================================
-    function openReportModal(mode) {
-      const modal = document.getElementById('reportModal');
-      const titleEl = document.getElementById('modalReportTitle');
-      const printArea = document.getElementById('reportPrintArea');
-      const p = appState.property;
-      const allDefects = getAllDefects();
-
-      if (mode === 'owner') {
-        titleEl.textContent = '屋主完整版－住宅交屋檢驗報告';
-        printArea.innerHTML = buildOwnerReportHTML(p, allDefects);
-      } else {
-        titleEl.textContent = '營造廠專用－驗屋缺失改善清單與照片';
-        printArea.innerHTML = buildBuilderReportHTML(p, allDefects);
-      }
-
-      modal.classList.remove('hidden');
-    }
-
-    function closeReportModal() {
-      document.getElementById('reportModal').classList.add('hidden');
-    }
-
-    function buildOwnerReportHTML(p, allDefects) {
-      // 統計表列
-      const summaryRows = appState.spaces.map(sp => {
-        const failCount = sp.items.filter(i => i.status === 'fail').length;
-        return `
-          <tr>
-            <td class="border border-slate-400 px-3 py-1.5 font-bold">${sp.name}</td>
-            <td class="border border-slate-400 px-3 py-1.5 text-center">
-              ${failCount === 0 ? '☑全數合格　□有缺失' : '□全數合格　☑有缺失'}
-            </td>
-            <td class="border border-slate-400 px-3 py-1.5 text-center font-bold ${failCount > 0 ? 'text-red-600' : ''}">
-              ${failCount} 件
-            </td>
-          </tr>
-        `;
-      }).join('');
-
-      // 各空間詳細檢驗表與缺失照片
-      const spacesDetailHtml = appState.spaces.map(sp => {
-        const metricsText = sp.metricsDef.map(m => `${m.label}：${sp.metricValues[m.key] || '____'}`).join(' ｜ ');
-        const itemsRows = sp.items.map(it => `
-          <tr>
-            <td class="border border-slate-400 px-2 py-1 text-center font-mono text-xs">${it.id}</td>
-            <td class="border border-slate-400 px-2 py-1 font-bold text-xs">${it.name}</td>
-            <td class="border border-slate-400 px-2 py-1 text-xs">${it.desc}</td>
-            <td class="border border-slate-400 px-2 py-1 text-center text-xs font-bold ${it.status === 'fail' ? 'text-red-600' : ''}">
-              ${it.status === 'pass' ? '☑合格 □異常' : '□合格 ☑異常'}
-            </td>
-          </tr>
-        `).join('');
-
-        const spaceDefects = sp.items.filter(it => it.status === 'fail');
-        const defectsSection = spaceDefects.length > 0 ? `
-          <div class="mt-2">
-            <div class="font-bold text-xs text-[#0f294a] mb-1">▶ 本區缺失紀錄與現場影像佐證：</div>
-            <table class="w-full border-collapse text-xs">
-              <thead>
-                <tr class="bg-slate-100">
-                  <th class="border border-slate-400 p-1.5 w-20">項目</th>
-                  <th class="border border-slate-400 p-1.5">異常位置與修繕建議</th>
-                  <th class="border border-slate-400 p-1.5 w-36">初驗現況照片</th>
-                  <th class="border border-slate-400 p-1.5 w-36">複驗改善確認</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${spaceDefects.map(d => `
-                  <tr>
-                    <td class="border border-slate-400 p-1.5 text-center font-bold text-red-700">${d.id}<br/>${d.name}</td>
-                    <td class="border border-slate-400 p-1.5">
-                      <div><strong>位置：</strong>${d.location || sp.name}</div>
-                      <div><strong>狀況：</strong>${d.note || d.desc}</div>
-                    </td>
-                    <td class="border border-slate-400 p-1.5 text-center">
-                      ${d.photoBefore ? `<img src="${d.photoBefore}" class="w-32 h-24 object-cover mx-auto border" />` : '未附照片'}
-                    </td>
-                    <td class="border border-slate-400 p-1.5 text-center">
-                      ${d.photoAfter
-                        ? `<img src="${d.photoAfter}" class="w-32 h-24 object-cover mx-auto border" /><div class="text-[10px] text-emerald-700 font-bold mt-0.5">☑已改善 (${d.recheckDate})</div>`
-                        : '□已改善　☑未改善'}
-                    </td>
-                  </tr>
-                `).join('')}
-              </tbody>
-            </table>
-          </div>
-        ` : '';
-
-        return `
-          <div class="page-break mt-6">
-            <div class="flex justify-between items-center border-b-2 border-[#0f294a] pb-1 mb-2">
-              <span class="font-bold text-xs text-slate-600">高安科技檢驗有限公司</span>
-              <span class="font-mono text-xs text-slate-600">報告編號：${p.reportNo}</span>
-            </div>
-            <div class="bg-[#0f294a] text-white px-3 py-1.5 font-bold text-sm flex justify-between items-center">
-              <span>【${sp.code}】${sp.name}</span>
-              <span class="text-xs font-normal">${metricsText}</span>
-            </div>
-            <table class="w-full border-collapse text-xs mt-1">
-              <thead>
-                <tr class="bg-slate-100">
-                  <th class="border border-slate-400 p-1.5 w-14">編號</th>
-                  <th class="border border-slate-400 p-1.5 w-36">檢驗項目</th>
-                  <th class="border border-slate-400 p-1.5">檢驗重點與現場實測數據</th>
-                  <th class="border border-slate-400 p-1.5 w-28">判定結果</th>
-                </tr>
-              </thead>
-              <tbody>
-                ${itemsRows}
-              </tbody>
-            </table>
-            ${defectsSection}
-          </div>
-        `;
-      }).join('');
-
-      return `
-        <div class="space-y-4">
-          <div class="flex items-center justify-between border-b-2 border-[#0f294a] pb-3">
-            <div>
-              <h1 class="text-2xl font-black text-[#0f294a]">住宅交屋檢驗報告</h1>
-              <p class="text-xs font-bold text-slate-600 mt-0.5">高安科技檢驗有限公司 GAO AN TECH INSPECTION</p>
-            </div>
-            <div class="text-right text-xs">
-              <div class="font-mono font-bold text-sm">報告編號：${p.reportNo}</div>
-              <div>列印日期：${new Date().toLocaleDateString('zh-TW')}</div>
-            </div>
-          </div>
-
-          <h2 class="font-bold text-sm bg-slate-100 px-3 py-1.5 border-l-4 border-[#0f294a]">一、案場與委託人基本資料</h2>
-          <table class="w-full border-collapse text-xs">
-            <tr>
-              <td class="border border-slate-400 bg-slate-50 font-bold p-2 w-28">檢驗日期</td>
-              <td class="border border-slate-400 p-2">${p.inspectDate}</td>
-              <td class="border border-slate-400 bg-slate-50 font-bold p-2 w-28">報告編號</td>
-              <td class="border border-slate-400 p-2 font-mono">${p.reportNo}</td>
-            </tr>
-            <tr>
-              <td class="border border-slate-400 bg-slate-50 font-bold p-2">建案名稱</td>
-              <td class="border border-slate-400 p-2 font-bold">${p.projectName}</td>
-              <td class="border border-slate-400 bg-slate-50 font-bold p-2">戶別/樓層</td>
-              <td class="border border-slate-400 p-2 font-bold">${p.unitFloor}</td>
-            </tr>
-            <tr>
-              <td class="border border-slate-400 bg-slate-50 font-bold p-2">委託屋主</td>
-              <td class="border border-slate-400 p-2">${p.ownerName}</td>
-              <td class="border border-slate-400 bg-slate-50 font-bold p-2">聯絡電話</td>
-              <td class="border border-slate-400 p-2">${p.ownerPhone}</td>
-            </tr>
-            <tr>
-              <td class="border border-slate-400 bg-slate-50 font-bold p-2">建設公司</td>
-              <td class="border border-slate-400 p-2">${p.builderName}</td>
-              <td class="border border-slate-400 bg-slate-50 font-bold p-2">工地陪同人員</td>
-              <td class="border border-slate-400 p-2">${p.siteStaff}</td>
-            </tr>
-            <tr>
-              <td class="border border-slate-400 bg-slate-50 font-bold p-2">房屋格局</td>
-              <td class="border border-slate-400 p-2">${p.roomCount}房 ${p.hallCount}廳 ${p.bathCount}衛</td>
-              <td class="border border-slate-400 bg-slate-50 font-bold p-2">權狀/主建坪數</td>
-              <td class="border border-slate-400 p-2">${p.grossArea || '__'} 坪 / ${p.netArea || '__'} 坪</td>
-            </tr>
-            <tr>
-              <td class="border border-slate-400 bg-slate-50 font-bold p-2">檢驗階段</td>
-              <td class="border border-slate-400 p-2 font-bold">${p.inspectStage}</td>
-              <td class="border border-slate-400 bg-slate-50 font-bold p-2">主檢驗人員</td>
-              <td class="border border-slate-400 p-2">${appState.inspector.group}：${appState.inspector.name} (${appState.inspector.id})</td>
-            </tr>
-          </table>
-
-          <h2 class="font-bold text-sm bg-slate-100 px-3 py-1.5 border-l-4 border-[#0f294a]">二、全屋總體檢驗數據與空間缺失統計總表</h2>
-          <table class="w-full border-collapse text-xs">
-            <thead>
-              <tr class="bg-slate-100">
-                <th class="border border-slate-400 p-2 text-left">空間 / 系統名稱</th>
-                <th class="border border-slate-400 p-2 text-center">現場檢驗狀態</th>
-                <th class="border border-slate-400 p-2 text-center">缺失件數</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${summaryRows}
-            </tbody>
-          </table>
-
-          <h2 class="font-bold text-sm bg-slate-100 px-3 py-1.5 border-l-4 border-[#0f294a]">三、現場會勘結論與三方點交簽認</h2>
-          <div class="border border-slate-400 p-3 text-xs space-y-3">
-            <div class="font-bold text-sm">全戶缺失總計：共 <span class="text-red-600 underline px-1">${allDefects.length}</span> 項</div>
-            <div class="grid grid-cols-3 gap-3 pt-2">
-              <div class="border border-slate-300 p-3 h-24 flex flex-col justify-between">
-                <span class="font-bold">委託屋主簽認：</span>
-                <span>日期：　　年　　月　　日</span>
-              </div>
-              <div class="border border-slate-300 p-3 h-24 flex flex-col justify-between">
-                <span class="font-bold">建設公司/工地主任簽認：</span>
-                <span>日期：　　年　　月　　日</span>
-              </div>
-              <div class="border border-slate-300 p-3 h-24 flex flex-col justify-between">
-                <span class="font-bold">高安科技檢驗團隊簽章：</span>
-                <span>檢驗師：${appState.inspector.name}</span>
-              </div>
-            </div>
-          </div>
-
-          ${spacesDetailHtml}
-        </div>
-      `;
-    }
-
-    // 營造廠改善專用報告（按工種別彙整所有不合格項目與現況照片）
-    function buildBuilderReportHTML(p, allDefects) {
-      const tradeGroups = {};
-      allDefects.forEach(d => {
-        if (!tradeGroups[d.trade]) tradeGroups[d.trade] = [];
-        tradeGroups[d.trade].push(d);
-      });
-
-      const sectionsHtml = Object.entries(tradeGroups).map(([trade, list]) => `
-        <div class="mb-5">
-          <div class="bg-slate-800 text-white px-3 py-1.5 font-bold text-sm flex justify-between">
-            <span>工種別：【${trade}】修繕項目</span>
-            <span>共 ${list.length} 項</span>
-          </div>
-          <table class="w-full border-collapse text-xs">
-            <thead>
-              <tr class="bg-slate-100">
-                <th class="border border-slate-400 p-1.5 w-20">缺失編號</th>
-                <th class="border border-slate-400 p-1.5 w-28">空間位置</th>
-                <th class="border border-slate-400 p-1.5">異常狀況與修繕要求</th>
-                <th class="border border-slate-400 p-1.5 w-36">初驗現場照片</th>
-                <th class="border border-slate-400 p-1.5 w-36">改善後核銷/簽認</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${list.map(d => `
-                <tr>
-                  <td class="border border-slate-400 p-2 text-center font-mono font-bold text-red-700">${d.defCode}</td>
-                  <td class="border border-slate-400 p-2 font-bold">${d.spaceName}<br/><span class="font-normal text-slate-600">${d.location}</span></td>
-                  <td class="border border-slate-400 p-2">
-                    <div class="font-bold text-slate-900">${d.itemName}</div>
-                    <div class="mt-0.5 text-slate-700">${d.note}</div>
-                  </td>
-                  <td class="border border-slate-400 p-1.5 text-center">
-                    ${d.photoBefore ? `<img src="${d.photoBefore}" class="w-32 h-24 object-cover mx-auto border" />` : '無照片'}
-                  </td>
-                  <td class="border border-slate-400 p-1.5 text-center">
-                    ${d.photoAfter
-                      ? `<img src="${d.photoAfter}" class="w-32 h-24 object-cover mx-auto border" /><div class="text-[10px] text-emerald-700 font-bold">已改善</div>`
-                      : '<div class="h-20 flex items-center justify-center text-slate-400">□ 廠商改善完成</div>'}
-                  </td>
-                </tr>
-              `).join('')}
-            </tbody>
-          </table>
-        </div>
-      `).join('');
-
-      return `
-        <div class="space-y-4">
-          <div class="border-b-2 border-amber-600 pb-3 flex justify-between items-end">
-            <div>
-              <span class="bg-amber-600 text-white text-xs font-bold px-2 py-0.5 rounded">建設／營造廠修繕專用單</span>
-              <h1 class="text-xl font-black text-slate-900 mt-1">${p.projectName}（${p.unitFloor}）－驗屋缺失改善清單</h1>
-            </div>
-            <div class="text-right text-xs">
-              <div>檢驗單位：高安科技檢驗有限公司</div>
-              <div>檢驗日期：${p.inspectDate} ｜ 總缺失數：<strong class="text-red-600">${allDefects.length} 項</strong></div>
-            </div>
-          </div>
-
-          ${allDefects.length === 0
-            ? '<p class="text-center py-8 font-bold text-emerald-700">本戶無需修繕之缺失項目。</p>'
-            : sectionsHtml}
-
-          <div class="border border-slate-400 p-3 text-xs grid grid-cols-2 gap-4 mt-4">
-            <div>工地主任／修繕負責人簽認：____________________</div>
-            <div>預計複驗日期：　　　年　　月　　日</div>
-          </div>
-        </div>
-      `;
-    }
-  </script>
-</body>
-</html>
