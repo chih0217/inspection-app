@@ -8,6 +8,7 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
     body {
@@ -398,6 +399,7 @@
         所有勾選與照片皆已自動儲存於本機離線資料庫，連線時自動同步雲端。
       </div>
       <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+        <button onclick="exportBuilderExcel()" class="flex-1 sm:flex-initial bg-green-700 hover:bg-green-800 text-white font-bold px-4 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow"><i data-lucide="file-spreadsheet" class="w-4 h-4"></i><span>營造廠 Excel（清單＋照片）</span></button>
         <button onclick="completeCase()" class="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow"><i data-lucide="check-check" class="w-4 h-4"></i><span>簽名完案儲存</span></button>
         <button onclick="openReportModal('owner')" class="flex-1 sm:flex-initial bg-[#0f294a] hover:bg-[#1a3f6e] text-white font-bold px-4 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow">
           <i data-lucide="file-text" class="w-4 h-4"></i>
@@ -1223,6 +1225,80 @@
       if (ok) alert(`已完案儲存：${appState.property.reportNo}\n現在可以按「屋主版 / 營造廠版」產生 PDF 報告。`);
     }
 
+    function photoCell(src, label) {
+      return `<div class="w-56 break-inside-avoid">
+        <img src="${src}" class="w-full h-40 object-cover rounded border border-slate-300" />
+        <div class="text-[11px] text-center text-slate-600 mt-1">${label}</div>
+      </div>`;
+    }
+
+    async function exportBuilderExcel() {
+      if (typeof ExcelJS === 'undefined') {
+        alert('Excel 元件載入失敗，請確認網路連線後重新整理頁面。');
+        return;
+      }
+      const defects = getAllDefects();
+      if (defects.length === 0) {
+        alert('目前沒有缺失紀錄可以匯出。');
+        return;
+      }
+      const p = appState.property;
+      const thin = { top: { style: 'thin' }, left: { style: 'thin' }, bottom: { style: 'thin' }, right: { style: 'thin' } };
+
+      const wb = new ExcelJS.Workbook();
+      wb.creator = '高安科技檢驗有限公司';
+      const ws = wb.addWorksheet('缺失改善清單');
+
+      ws.addRow([`建案：${p.projectName || '-'}　戶別：${p.unitFloor || '-'}　流水號：${p.reportNo || '-'}`]).font = { bold: true, size: 13 };
+      ws.addRow([`屋主：${p.ownerName || '-'}　電話：${p.ownerPhone || '-'}　檢驗日期：${p.inspectDate || '-'}`]);
+      ws.addRow([]);
+
+      const headers = ['編號', '空間', '位置', '檢驗項目', '說明 / 重點', '工種', '狀態', '現況照片', '改善後照片'];
+      const headerRow = ws.addRow(headers);
+      headerRow.font = { bold: true };
+      headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
+      headerRow.eachCell(c => {
+        c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD9E1F2' } };
+        c.border = thin;
+      });
+
+      [10, 14, 18, 22, 34, 12, 12, 26, 26].forEach((w, i) => { ws.getColumn(i + 1).width = w; });
+
+      const addPhoto = (dataUrl, rowNumber, colIndex) => {
+        const m = /^data:image\/(png|jpe?g);base64,(.+)$/.exec(dataUrl || '');
+        if (!m) return;
+        const id = wb.addImage({ base64: m[2], extension: m[1] === 'png' ? 'png' : 'jpeg' });
+        ws.addImage(id, {
+          tl: { col: colIndex + 0.08, row: rowNumber - 1 + 0.08 },
+          ext: { width: 170, height: 115 },
+          editAs: 'oneCell'
+        });
+      };
+
+      defects.forEach(d => {
+        const row = ws.addRow([
+          d.defCode, d.spaceName, d.location || '', d.itemName, d.note || '',
+          d.trade || '', d.resolved ? '已核銷' : '待改善', '', ''
+        ]);
+        row.height = 120;
+        row.alignment = { vertical: 'middle', wrapText: true };
+        row.eachCell(c => { c.border = thin; });
+        addPhoto(d.photoBefore, row.number, 7);
+        addPhoto(d.photoAfter, row.number, 8);
+      });
+
+      const resolved = defects.filter(d => d.resolved).length;
+      ws.addRow([]);
+      ws.addRow([`缺失總計 ${defects.length} 項，已核銷 ${resolved} 項，待改善 ${defects.length - resolved} 項`]).font = { bold: true };
+
+      const buf = await wb.xlsx.writeBuffer();
+      const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${p.reportNo || 'report'}_營造廠缺失清單.xlsx`;
+      a.click();
+    }
+
     function sigGrid() {
       const s = appState.signatures || {};
       const cell = (key, label) => `
@@ -1949,23 +2025,32 @@
 
       const spacesDetailHtml = appState.spaces.map(sp => {
         const metricsText = sp.metricsDef.map(m => `${m.label}：${sp.metricValues[m.key] || '____'}`).join(' ｜ ');
-        const items = sp.items.map(it => `
-          <tr>
-            <td class="border border-slate-400 px-2 py-1 font-bold">${it.name}</td>
-            <td class="border border-slate-400 px-2 py-1">${it.desc || ''}</td>
-            <td class="border border-slate-400 px-2 py-1 text-center ${it.status === 'fail' ? 'text-red-600 font-bold' : ''}">${it.status === 'fail' ? '缺失' : (it.status === 'pass' ? '合格' : '未檢')}</td>
-          </tr>`).join('');
+        const rows = sp.items.map(it => {
+          const result = it.status === 'fail'
+            ? '<span class="text-red-600 font-bold">缺失</span>'
+            : (it.status === 'pass' ? '合格' : '未檢');
+          const photos = [
+            it.photoBefore ? photoCell(it.photoBefore, '現況照片') : '',
+            it.photoAfter ? photoCell(it.photoAfter, '改善後照片') : ''
+          ].join('');
+          return `
+            <tr class="break-inside-avoid">
+              <td class="border border-slate-400 px-2 py-1 font-bold align-top">${it.name}</td>
+              <td class="border border-slate-400 px-2 py-1 align-top">${it.desc || ''}</td>
+              <td class="border border-slate-400 px-2 py-1 text-center align-top w-20">${result}</td>
+            </tr>
+            ${photos ? `<tr class="break-inside-avoid"><td colspan="3" class="border border-slate-400 px-2 py-2"><div class="flex flex-wrap gap-3">${photos}</div></td></tr>` : ''}`;
+        }).join('');
         return `
-          <section class="mt-4 break-inside-avoid">
+          <section class="mt-4">
             <h3 class="font-extrabold text-[#0f294a]">【${sp.code || ''}】${sp.name}</h3>
             <p class="text-xs text-slate-600 mt-1">${metricsText}</p>
             <table class="w-full mt-2 text-xs">
               <thead><tr class="bg-slate-100"><th class="border border-slate-400 px-2 py-1 text-left">檢驗項目</th><th class="border border-slate-400 px-2 py-1 text-left">檢驗重點</th><th class="border border-slate-400 px-2 py-1 text-center w-20">判定</th></tr></thead>
-              <tbody>${items}</tbody>
+              <tbody>${rows}</tbody>
             </table>
           </section>`;
       }).join('');
-
       const resolvedCount = allDefects.filter(d => d.resolved).length;
       return `
         <div class="text-sm text-slate-900">
