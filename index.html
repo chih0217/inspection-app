@@ -700,6 +700,7 @@
     };
 
     let pendingPhotoTarget = null;
+    const sigPads = {};
 
     // 模擬用戶與核定人員資料庫
     let usersDb = [];
@@ -2290,11 +2291,19 @@
           </div>
         </div>`;
 
-      setTimeout(() => {
-        setupSignaturePad('signOwner');
-        setupSignaturePad('signBuilder');
-        setupSignaturePad('signInspector');
-      }, 200);
+      if (!appState.signatures) appState.signatures = { owner: '', builder: '', inspector: '' };
+      const initPads = (tries) => {
+        const ids = ['signOwner', 'signBuilder', 'signInspector'];
+        let pending = false;
+        ids.forEach(id => {
+          const c = document.getElementById(id);
+          if (!c) return;
+          if (!c.clientWidth || !c.clientHeight) { pending = true; return; }
+          setupSignaturePad(id);
+        });
+        if (pending && tries < 20) setTimeout(() => initPads(tries + 1), 150);
+      };
+      requestAnimationFrame(() => initPads(0));
       if (window.lucide) lucide.createIcons();
     }
 
@@ -2325,11 +2334,15 @@
 
       canvas.onpointerdown = e => {
         e.preventDefault();
-        canvas.setPointerCapture(e.pointerId);
+        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
         drawing = true;
         const p = pos(e);
         lastX = p.x;
         lastY = p.y;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 1.2, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f294a';
+        ctx.fill();
       };
       canvas.onpointermove = e => {
         if (!drawing) return;
@@ -2345,6 +2358,13 @@
       const stop = () => { drawing = false; };
       canvas.onpointerup = stop;
       canvas.onpointercancel = stop;
+      canvas.onpointerleave = stop;
+      // iOS Safari / 加到主畫面：阻止簽名時頁面跟著捲動或縮放
+      ['touchstart', 'touchmove', 'gesturestart'].forEach(t =>
+        canvas.addEventListener(t, ev => ev.preventDefault(), { passive: false }));
+      canvas.style.webkitUserSelect = 'none';
+      canvas.style.userSelect = 'none';
+      canvas.style.webkitTouchCallout = 'none';
 
       sigPads[id] = { canvas, ctx };
 
@@ -2362,17 +2382,33 @@
       const rect = pad.canvas.getBoundingClientRect();
       pad.ctx.clearRect(0, 0, rect.width, rect.height);
       const type = id === 'signOwner' ? 'owner' : (id === 'signBuilder' ? 'builder' : 'inspector');
+      if (!appState.signatures) appState.signatures = {};
       appState.signatures[type] = '';
       saveStateToLocal();
     }
 
     function saveSignature(id, type) {
-      const pad = sigPads[id];
-      if (!pad) return;
-      const dataUrl = pad.canvas.toDataURL('image/png');
-      appState.signatures[type] = dataUrl;
+      let pad = sigPads[id];
+      if (!pad) { setupSignaturePad(id); pad = sigPads[id]; }
+      if (!pad) { alert('簽名板尚未準備好，請稍候再試。'); return; }
+      const c = pad.canvas;
+      const blank = !c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v !== 0);
+      if (blank) { alert('請先在框內簽名再儲存。'); return; }
+      if (!appState.signatures) appState.signatures = { owner: '', builder: '', inspector: '' };
+      appState.signatures[type] = c.toDataURL('image/png');
       saveStateToLocal();
       alert('簽名儲存成功！');
+      // 只更新此卡片的「已儲存」標示，不重繪整頁（避免清掉其他尚未儲存的簽名）
+      const card = c.closest('.rounded-2xl');
+      if (card) {
+        card.classList.remove('border-slate-200');
+        card.classList.add('border-emerald-300');
+        const badge = card.querySelector('span.rounded-full');
+        if (badge) {
+          badge.textContent = '已儲存';
+          badge.className = 'shrink-0 text-[11px] font-bold px-2 py-1 rounded-full bg-emerald-100 text-emerald-700';
+        }
+      }
     }
 
     // =========================================================================
