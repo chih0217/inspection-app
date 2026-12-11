@@ -953,6 +953,10 @@
         return;
       }
 
+      if (phone === ADMIN_PHONE) {
+        alert('管理者帳號的密碼只能由管理者本人修改，無法在這裡重設。');
+        return;
+      }
       user.pinHash = await hashPin(phone, newPin);
       try {
         await saveUserToDb(user);
@@ -1893,10 +1897,26 @@
       const contentW = PAGE_W - M * 2;
       const usableH = PAGE_H - M * 2;
       const scale = isMobileDevice() ? 1 : 2;
+      // 空間標題列（有白字的標題）若跨頁，續頁要重複標題
+      const titleOf = nodes => (nodes[0] && nodes[0].classList.contains('text-white') ? nodes[0].textContent.trim() : '');
       let firstPage = true;
+
+      const makeBand = async title => {
+        const el = document.createElement('div');
+        el.style.cssText = 'position:fixed;left:0;top:0;width:794px;box-sizing:border-box;padding:8px 24px;background:#4aabc7;color:#ffffff;font-weight:900;font-size:18px;z-index:9999;';
+        el.textContent = `${title}（續）`;
+        document.body.appendChild(el);
+        try {
+          const c = await html2canvas(el, { scale, backgroundColor: '#4aabc7', logging: false });
+          return { data: c.toDataURL('image/jpeg', 0.92), h: contentW * c.height / c.width };
+        } finally {
+          el.remove();
+        }
+      };
 
       try {
         for (const [gi, nodes] of groups.entries()) {
+          const title = titleOf(nodes);
           const wrap = document.createElement('div');
           wrap.style.cssText = 'position:fixed;left:0;top:0;width:794px;box-sizing:border-box;padding:24px;background:#ffffff;z-index:9999;';
           if (isOwner && gi > 0) wrap.insertAdjacentHTML('beforeend', reportPageHeaderHtml(appState.property));
@@ -1909,21 +1929,36 @@
             wrap.remove();
           }
           const pxPerMm = canvas.width / contentW;
-          const sliceH = Math.floor(usableH * pxPerMm);
-          for (let y = 0; y < canvas.height; y += sliceH) {
+          let band = null;
+          let y = 0;
+          let k = 0;
+          while (y < canvas.height) {
+            if (!firstPage) pdf.addPage();
+            firstPage = false;
+            let top = M;
+            let availH = usableH;
+            if (k > 0 && title) {
+              band = band || await makeBand(title);
+              pdf.addImage(band.data, 'JPEG', M, M, contentW, band.h);
+              top = M + band.h;
+              availH = usableH - band.h;
+            }
+            const sliceH = Math.floor(availH * pxPerMm);
             const h = Math.min(sliceH, canvas.height - y);
+            if (h <= 0) break;
             const part = document.createElement('canvas');
             part.width = canvas.width;
             part.height = h;
             part.getContext('2d').drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
-            if (!firstPage) pdf.addPage();
-            firstPage = false;
-            pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', M, M, contentW, h / pxPerMm);
+            pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', M, top, contentW, h / pxPerMm);
+            y += h;
+            k++;
           }
           canvas.width = 0;
           canvas.height = 0;
           await new Promise(r => setTimeout(r, 30));
         }
+
         const pageCount = pdf.getNumberOfPages();
         for (let i = 1; i <= pageCount; i++) {
           pdf.setPage(i);
@@ -2709,9 +2744,8 @@
       const total = allDefects.reduce((a, d) => a + defectWeight(d), 0);
       const cats = { '結構滲漏': 0, '水電機能': 0, '泥作外觀': 0 };
       allDefects.forEach(d => { cats[defectCategory(d.trade)] += defectWeight(d); });
-      const resolvedCount = allDefects.filter(d => d.resolved).length;
 
-      // 二、全屋總體檢驗數據與空間缺失統計總表（模版格式，兩欄並排）
+      // 二、全屋總體檢驗數據與空間缺失統計總表（模版格式）
       const half = Math.ceil(appState.spaces.length / 2);
       const statCell = (sp, idx) => sp
         ? `<td class="border border-slate-400 px-2 py-1 font-bold">${sp.name}</td>
@@ -2756,40 +2790,58 @@
           </tbody>
         </table>`;
 
-      // 四、各空間現況紀錄（每個空間獨立一頁）
-      const currentSections = appState.spaces.map(sp => {
+      // 四、各空間現況紀錄（文字表格，每個空間一頁起）
+      const textSections = appState.spaces.map(sp => {
         const metrics = sp.metricsDef.map(m => `${m.label}：${sp.metricValues[m.key] || '＿＿＿'}`).join('　｜　');
-        const pano = sp.panorama
-          ? `<img src="${sp.panorama}" class="w-full object-cover rounded border mb-2" style="aspect-ratio:4/3" />`
-          : '<div class="w-full mb-2 border border-dashed border-violet-300 rounded flex items-center justify-center text-xs text-violet-500" style="aspect-ratio:4/3">空間全景照片位置</div>';
         const rows = sp.items.map(it => {
           const ov = ITEM_OVERRIDE[it.id] || {};
           const subs = ov.subs ? ov.subs.join('、') : '—';
-          const photo = it.currentPhoto
-            ? `<img src="${it.currentPhoto}" class="w-44 h-32 object-cover rounded border mx-auto" />`
-            : '<div class="w-44 h-32 mx-auto border border-dashed border-slate-300 rounded flex items-center justify-center text-[10px] text-slate-400">現況照片位置</div>';
           return `
             <tr class="break-inside-avoid">
               <td class="border border-slate-400 px-2 py-1 align-top"><span class="font-mono text-[11px] text-slate-500">${it.id}</span><br/><span class="font-bold">${it.name}</span></td>
               <td class="border border-slate-400 px-2 py-1 align-top">${subs}</td>
               <td class="border border-slate-400 px-2 py-1 align-top">${it.current || '＿＿＿＿'}</td>
-              <td class="border border-slate-400 px-2 py-1 align-top w-48">${photo}</td>
+              <td class="border border-slate-400 px-2 py-1 align-top text-center whitespace-nowrap">${judgeHtml(it.status)}</td>
             </tr>`;
         }).join('');
         return `
           <div class="page-break"></div>
           <div class="font-bold text-white px-3 py-1.5 text-sm" style="background:#4aabc7">${sp.name}</div>
           <p class="text-xs text-slate-700 my-1.5">${metrics}</p>
-          ${pano}
           <table class="w-full text-xs mb-4">
             <thead>
               <tr class="bg-slate-100">
                 <th class="border border-slate-400 px-2 py-1 w-40">大項目</th>
                 <th class="border border-slate-400 px-2 py-1 w-40">細項目</th>
                 <th class="border border-slate-400 px-2 py-1">現況紀錄</th>
-                <th class="border border-slate-400 px-2 py-1 w-48">現況照片</th>
+                <th class="border border-slate-400 px-2 py-1 w-28">判定結果</th>
               </tr>
             </thead>
+            <tbody>${rows}</tbody>
+          </table>`;
+      }).join('');
+
+      // 五、現況照片表（每個空間一頁起，接在文字表格之後）
+      const photoSections = appState.spaces.map(sp => {
+        const pano = sp.panorama
+          ? `<img src="${sp.panorama}" class="w-full object-cover rounded border mb-2" style="aspect-ratio:4/3" />`
+          : '<div class="w-full mb-2 border border-dashed border-violet-300 rounded flex items-center justify-center text-xs text-violet-500" style="aspect-ratio:4/3">空間全景照片位置</div>';
+        const rows = sp.items.map(it => {
+          const photo = it.currentPhoto
+            ? `<img src="${it.currentPhoto}" class="w-full h-40 object-cover rounded border mx-auto" />`
+            : '<div class="w-full h-40 mx-auto border border-dashed border-slate-300 rounded flex items-center justify-center text-[10px] text-slate-400">現況照片位置</div>';
+          return `
+            <tr class="break-inside-avoid">
+              <td class="border border-slate-400 px-2 py-1 align-top w-40"><span class="font-mono text-[11px] text-slate-500">${it.id}</span><br/><span class="font-bold">${it.name}</span></td>
+              <td class="border border-slate-400 px-2 py-1 align-top">${photo}</td>
+            </tr>`;
+        }).join('');
+        return `
+          <div class="page-break"></div>
+          <div class="font-bold text-white px-3 py-1.5 text-sm" style="background:#4aabc7">${sp.name}</div>
+          ${pano}
+          <table class="w-full text-xs mb-4">
+            <thead><tr class="bg-slate-100"><th class="border border-slate-400 px-2 py-1">大項目</th><th class="border border-slate-400 px-2 py-1">現況照片</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>`;
       }).join('');
@@ -2818,10 +2870,14 @@
 
           <div class="page-break"></div>
           <h2 class="font-extrabold text-[#0f294a] mb-1">四、各空間現況紀錄</h2>
-          ${currentSections}
+          ${textSections}
 
           <div class="page-break"></div>
-          <h2 class="font-extrabold text-[#0f294a] mb-2">五、缺失照片表</h2>
+          <h2 class="font-extrabold text-[#0f294a] mb-1">五、現況照片表</h2>
+          ${photoSections}
+
+          <div class="page-break"></div>
+          <h2 class="font-extrabold text-[#0f294a] mb-2">六、缺失照片表</h2>
           ${buildDefectPhotoTable(allDefects)}
         </div>`;
     }
@@ -2871,6 +2927,10 @@
     async function resetUserPin(phone) {
       const user = usersDb.find(u => u.phone === phone);
       if (!user) return;
+      if (phone === ADMIN_PHONE && !isAdmin()) {
+        alert('管理者帳號的密碼只能由管理者本人修改。');
+        return;
+      }
       const newPin = prompt(`請輸入「${user.name}」的新 4 位數字密碼：`);
       if (newPin === null) return;
       if (!/^\d{4}$/.test(newPin.trim())) {
@@ -2917,6 +2977,8 @@
     // =========================================================================
     // 6. 啟動：初始化本機資料庫並載入人員與案件資料
     // =========================================================================
+    window.addEventListener('pagehide', () => { if (appState.currentUser && appState.spaces.length) saveCaseToCloud(); });
+
     document.addEventListener('DOMContentLoaded', async () => {
       try {
         try {
@@ -2926,11 +2988,7 @@
           alert('無法連線到雲端資料庫：' + (err && err.message ? err.message : err));
         }
         await initIndexedDB();
-        const saved = await loadDataFromLocal();
-        if (saved && saved.spaces) {
-          appState.property = saved.property;
-          appState.spaces = saved.spaces;
-        }
+        await loadDataFromLocal();
       } catch (err) {
         console.error('本機資料庫初始化失敗：', err);
       }
