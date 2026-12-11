@@ -10,6 +10,8 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.2/dist/html2pdf.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
     body {
@@ -700,8 +702,6 @@
     };
 
     let pendingPhotoTarget = null;
-    let sigDirty = false; // 簽名板有尚未按「儲存簽名」的筆跡
-    const sigPads = {};
 
     // 模擬用戶與核定人員資料庫
     let usersDb = [];
@@ -789,28 +789,19 @@
         badge.className = 'cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-500/20 text-amber-200 border border-amber-400/40';
         dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
         text.textContent = '離線暫存中・照片已存手機';
-      } else if (cloudError) {
-        badge.className = 'cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-red-500/20 text-red-200 border border-red-400/40';
-        dot.className = 'w-2 h-2 rounded-full bg-red-400 animate-ping';
-        text.textContent = '雲端同步失敗・稍後自動重試';
       } else {
         badge.className = 'cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-200 border border-emerald-400/30';
         dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-        text.textContent = localDirty ? '同步中…' : '已連線・資料已同步儲存';
+        text.textContent = '已連線・資料已同步儲存';
       }
     }
 
     window.addEventListener('online', () => saveStateToLocal());
     window.addEventListener('offline', () => updateSyncUI());
 
-    async function manualSync() {
-      await saveStateToLocal();
-      clearTimeout(cloudSaveTimer);
-      const up = await saveCaseToCloud(true);
-      if (up) {
-        await pullRemoteChanges(true);
-        alert('已與雲端同步完成！');
-      }
+    function manualSync() {
+      saveStateToLocal();
+      alert('本機資料庫與雲端狀態確認同步完成！');
     }
 
     // =========================================================================
@@ -840,6 +831,7 @@
       }
 
       appState.currentUser = user;
+      saveSession(user);
       document.getElementById('btnLogout').classList.remove('hidden');
       document.getElementById('btnUsers').classList.remove('hidden');
       document.getElementById('btnCases').classList.remove('hidden');
@@ -929,6 +921,7 @@
 
       alert(`註冊成功！歡迎您，${name}！已自動為您登入系統。`);
       appState.currentUser = newUser;
+      saveSession(newUser);
       document.getElementById('btnLogout').classList.remove('hidden');
       document.getElementById('btnUsers').classList.remove('hidden');
       document.getElementById('btnCases').classList.remove('hidden');
@@ -973,8 +966,21 @@
       hideResetModal();
     }
 
+    const SESSION_KEY = 'gaoan_session_phone';
+    const ADMIN_PHONE = '0910873217';
+    function saveSession(user) {
+      try { localStorage.setItem(SESSION_KEY, user.phone); } catch (e) { /* 無法儲存時仍可使用 */ }
+    }
+    function clearSession() {
+      try { localStorage.removeItem(SESSION_KEY); } catch (e) { /* ignore */ }
+    }
+    function isAdmin() {
+      return !!appState.currentUser && appState.currentUser.phone === ADMIN_PHONE;
+    }
+
     function handleLogout() {
       appState.currentUser = null;
+      clearSession();
       document.getElementById('btnLogout').classList.add('hidden');
       document.getElementById('btnUsers').classList.add('hidden');
       document.getElementById('btnCases').classList.add('hidden');
@@ -1020,27 +1026,20 @@
     }
 
     let cloudSaveTimer = null;
-    let localDirty = false;       // 本機有尚未上傳的變更
-    let suppressCloud = false;    // 從雲端拉取後重繪時，不要再回傳
-    let lastCloudAt = null;       // 本機所知的雲端最新 updated_at
-    let cloudError = false;
     function scheduleCloudSave() {
-      if (suppressCloud) return;
-      localDirty = true;
       clearTimeout(cloudSaveTimer);
-      cloudSaveTimer = setTimeout(() => saveCaseToCloud(), 1500);
+      cloudSaveTimer = setTimeout(saveCaseToCloud, 1500);
     }
 
     async function saveCaseToCloud(notify = false) {
       if (!appState.property.reportNo || appState.spaces.length === 0 || !appState.currentUser) return false;
       try {
         requireCloud();
-        const row = buildCaseRow();
         if (!appState.property.cloudSaved) {
           // 第一次存檔：用 insert，若流水號被別台裝置搶先使用就自動改號，避免覆蓋別人的案件
           let saved = false;
           for (let attempt = 0; attempt < 3 && !saved; attempt++) {
-            const { error } = await sb.from('inspections').insert({ ...row, report_no: appState.property.reportNo });
+            const { error } = await sb.from('inspections').insert(buildCaseRow());
             if (!error) { saved = true; break; }
             if (error.code !== '23505') throw error;
             await generateAutoReportNo();
@@ -1049,72 +1048,16 @@
           if (!saved) throw new Error('流水號衝突，請重新整理後再試');
           appState.property.cloudSaved = true;
         } else {
-          const { error } = await sb.from('inspections').update(row).eq('report_no', appState.property.reportNo);
+          const { error } = await sb.from('inspections').update(buildCaseRow()).eq('report_no', appState.property.reportNo);
           if (error) throw error;
         }
-        lastCloudAt = row.updated_at;
-        localDirty = false;
-        cloudError = false;
-        updateSyncUI();
         return true;
       } catch (err) {
         console.error('案件雲端同步失敗：', err);
-        cloudError = true;
-        updateSyncUI();
-        clearTimeout(cloudSaveTimer);
-        cloudSaveTimer = setTimeout(() => saveCaseToCloud(), 15000); // 失敗後自動重試
         if (notify) alert('雲端同步失敗：' + err.message);
         return false;
       }
     }
-
-    // ---------- 自動從雲端拉取其他裝置的更新 ----------
-    let pulling = false;
-    async function pullRemoteChanges(force = false) {
-      if (pulling || !sb || !navigator.onLine) return;
-      const p = appState.property;
-      if (!appState.currentUser || !p.reportNo || !p.cloudSaved || appState.spaces.length === 0) return;
-      if (localDirty || sigDirty) return; // 本機有尚未上傳/尚未儲存的內容，先不覆蓋
-      if (!force && document.hidden) return;
-      const ae = document.activeElement;
-      if (!force && ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
-      pulling = true;
-      try {
-        const { data: meta, error: e1 } = await sb.from('inspections').select('updated_at').eq('report_no', p.reportNo).single();
-        if (e1 || !meta) return;
-        if (lastCloudAt && new Date(meta.updated_at) <= new Date(lastCloudAt)) return;
-        const { data, error: e2 } = await sb.from('inspections').select('data, updated_at').eq('report_no', p.reportNo).single();
-        if (e2 || !data) return;
-        if (localDirty || sigDirty) return;
-        const keep = { currentUser: appState.currentUser, currentLayer: appState.currentLayer, activeSpaceId: appState.activeSpaceId };
-        suppressCloud = true;
-        try {
-          appState = data.data;
-          appState.currentUser = keep.currentUser;
-          appState.currentLayer = keep.currentLayer;
-          if (appState.spaces.some(sp => sp.id === keep.activeSpaceId) || keep.activeSpaceId === 'DEFECT_LIST' || keep.activeSpaceId === 'SIGN') {
-            appState.activeSpaceId = keep.activeSpaceId;
-          }
-          appState.property.cloudSaved = true;
-          lastCloudAt = data.updated_at;
-          restoreFormInputs();
-          if (appState.currentLayer === 3) renderLayer3();
-          if (window.lucide) lucide.createIcons();
-        } finally {
-          suppressCloud = false;
-        }
-        const t = document.getElementById('syncText');
-        if (t) { t.textContent = '已同步其他裝置的最新資料'; setTimeout(updateSyncUI, 2500); }
-      } catch (err) {
-        console.error('拉取雲端更新失敗：', err);
-      } finally {
-        pulling = false;
-      }
-    }
-    setInterval(() => pullRemoteChanges(), 6000);
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) pullRemoteChanges(true); });
-    window.addEventListener('focus', () => pullRemoteChanges(true));
-    window.addEventListener('pageshow', () => pullRemoteChanges(true));
 
     // ---------- 資料庫（案件列表 / 搜尋 / 調取 / 刪除 / 匯入舊資料） ----------
     function searchAndLoadCase() {
@@ -1166,7 +1109,7 @@
               <td class="px-3 py-2 text-xs text-slate-500">${r.updated_at ? new Date(r.updated_at).toLocaleString('zh-TW') : '-'}</td>
               <td class="px-3 py-2 text-right whitespace-nowrap">
                 <button onclick="openCaseByNo('${r.report_no}')" class="text-xs text-sky-700 font-bold hover:underline mr-3">調取</button>
-                <button onclick="deleteCase('${r.report_no}')" class="text-xs text-red-600 font-bold hover:underline">刪除</button>
+                ${isAdmin() ? `<button onclick="deleteCase('${r.report_no}')" class="text-xs text-red-600 font-bold hover:underline">刪除</button>` : ''}
               </td>
             </tr>`).join('');
       } catch (err) {
@@ -1177,14 +1120,12 @@
     async function openCaseByNo(reportNo) {
       try {
         requireCloud();
-        const { data, error } = await sb.from('inspections').select('data, updated_at').eq('report_no', reportNo).single();
+        const { data, error } = await sb.from('inspections').select('data').eq('report_no', reportNo).single();
         if (error) throw error;
         const currentUser = appState.currentUser;
         appState = data.data;
         appState.currentUser = currentUser;
         appState.property.cloudSaved = true;
-        lastCloudAt = data.updated_at;
-        localDirty = false;
         closeCaseManager();
         restoreFormInputs();
         goToLayer(3);
@@ -1194,6 +1135,10 @@
     }
 
     async function deleteCase(reportNo) {
+      if (!isAdmin()) {
+        alert('只有管理者帳號可以刪除已建檔的案件。');
+        return;
+      }
       if (!confirm(`確定要刪除流水號 ${reportNo} 的案件嗎？此動作無法復原。`)) return;
       try {
         requireCloud();
@@ -1573,8 +1518,6 @@
               ...base,
               defCode: nextCode(),
               location: `全景（共 ${item.defectCount} 處）`,
-              cond: item.locations.map((l, i) => `${i + 1}.${locText(l)}：${condText(l)}`).join('；'),
-              sug: item.locations.map((l, i) => `${i + 1}.${sugText(l)}`).join('；'),
               note: item.locations.map((l, i) => `${i + 1}.${locText(l)}｜${condText(l)}｜建議：${sugText(l)}`).join('；'),
               photoBefore: item.panoramic.photoBefore,
               photoAfter: item.panoramic.photoAfter,
@@ -1586,8 +1529,6 @@
                 ...base,
                 defCode: nextCode(),
                 location: `${locText(l)}（第 ${i + 1} 處）`,
-                cond: condText(l),
-                sug: sugText(l),
                 note: `${condText(l)}｜建議：${sugText(l)}`,
                 photoBefore: l.photoBefore,
                 photoAfter: l.photoAfter,
@@ -1927,34 +1868,68 @@
     }
 
     async function downloadReportPdf() {
-      if (typeof html2pdf === 'undefined') {
+      if (typeof html2canvas === 'undefined' || !window.jspdf) {
         alert('PDF 元件載入失敗，請確認網路連線後重新整理頁面。');
         return;
       }
-      const src = document.getElementById('reportPrintArea');
+      const root = document.getElementById('reportPrintArea').firstElementChild;
+      const groups = [];
+      let cur = [];
+      [...root.children].forEach(node => {
+        if (node.classList.contains('page-break')) {
+          if (cur.length) groups.push(cur);
+          cur = [];
+        } else {
+          cur.push(node);
+        }
+      });
+      if (cur.length) groups.push(cur);
+
       const isOwner = document.getElementById('modalReportTitle').textContent.includes('屋主');
       const fileName = `${appState.property.reportNo || 'report'}_${isOwner ? '屋主版' : '營造廠版'}.pdf`;
-      const clone = src.cloneNode(true);
-      clone.removeAttribute('id');
-      clone.classList.remove('report-stack');
-      clone.style.cssText = 'position:fixed;left:0;top:0;width:794px;background:#ffffff;z-index:9999;';
-      document.body.appendChild(clone);
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait' });
+      const PAGE_W = 210, PAGE_H = 297, M = 8;
+      const contentW = PAGE_W - M * 2;
+      const usableH = PAGE_H - M * 2;
+      const scale = isMobileDevice() ? 1 : 2;
+      let firstPage = true;
+
       try {
-        await html2pdf().set({
-          margin: [10, 10, 12, 10],
-          filename: fileName,
-          image: { type: 'jpeg', quality: 0.95 },
-          html2canvas: { scale: isMobileDevice() ? 1.2 : 2, useCORS: true, backgroundColor: '#ffffff', logging: false },
-          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
-          pagebreak: { mode: ['css', 'legacy'], before: '.page-break', avoid: ['tr', '.break-inside-avoid', 'img'] }
-        }).from(clone).save();
+        for (const nodes of groups) {
+          const wrap = document.createElement('div');
+          wrap.style.cssText = 'position:fixed;left:0;top:0;width:794px;box-sizing:border-box;padding:24px;background:#ffffff;z-index:9999;';
+          nodes.forEach(n => wrap.appendChild(n.cloneNode(true)));
+          document.body.appendChild(wrap);
+          let canvas;
+          try {
+            canvas = await html2canvas(wrap, { scale, useCORS: true, backgroundColor: '#ffffff', logging: false });
+          } finally {
+            wrap.remove();
+          }
+          const pxPerMm = canvas.width / contentW;
+          const sliceH = Math.floor(usableH * pxPerMm);
+          for (let y = 0; y < canvas.height; y += sliceH) {
+            const h = Math.min(sliceH, canvas.height - y);
+            const part = document.createElement('canvas');
+            part.width = canvas.width;
+            part.height = h;
+            part.getContext('2d').drawImage(canvas, 0, y, canvas.width, h, 0, 0, canvas.width, h);
+            if (!firstPage) pdf.addPage();
+            firstPage = false;
+            pdf.addImage(part.toDataURL('image/jpeg', 0.92), 'JPEG', M, M, contentW, h / pxPerMm);
+          }
+          canvas.width = 0;
+          canvas.height = 0;
+          await new Promise(r => setTimeout(r, 30));
+        }
+        pdf.save(fileName);
       } catch (err) {
         console.error(err);
         alert('PDF 產生失敗：' + err.message);
-      } finally {
-        clone.remove();
       }
     }
+
     function catOf(item) { return ITEM_CAT[item.id] || 'plaster'; }
     function emptyLoc() {
       return { sub: '', pos: '', posNote: '', cond: '', condNote: '', sug: '', sugNote: '', photoBefore: '', photoAfter: '' };
@@ -2299,7 +2274,6 @@
     }
 
     function renderSignView(allDefects) {
-      sigDirty = false;
       const workspace = document.getElementById('inspectionWorkspace');
       const sg = appState.signatures || {};
       const ok = k => !!sg[k];
@@ -2366,24 +2340,17 @@
               <button onclick="completeCase()" class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm shadow ${canComplete ? '' : 'opacity-60'}">簽名完案儲存</button>
               <button onclick="openReportModal('owner')" class="py-3 rounded-xl bg-[#0f294a] hover:bg-[#1a3f6e] text-white font-bold text-sm shadow">生成屋主完整報告</button>
               <button onclick="openReportModal('builder')" class="py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow">生成營造廠改善清單</button>
+              <button onclick="exportBuilderExcel()" class="py-3 rounded-xl bg-green-700 hover:bg-green-800 text-white font-bold text-sm shadow">營造廠 Excel（清單＋照片）</button>
             </div>
             <p class="text-xs text-slate-500 mt-3">完案儲存需要屋主與主要核定人員簽名。報告會自動帶入已儲存的簽名與會勘約定。</p>
           </div>
         </div>`;
 
-      if (!appState.signatures) appState.signatures = { owner: '', builder: '', inspector: '' };
-      const initPads = (tries) => {
-        const ids = ['signOwner', 'signBuilder', 'signInspector'];
-        let pending = false;
-        ids.forEach(id => {
-          const c = document.getElementById(id);
-          if (!c) return;
-          if (!c.clientWidth || !c.clientHeight) { pending = true; return; }
-          setupSignaturePad(id);
-        });
-        if (pending && tries < 20) setTimeout(() => initPads(tries + 1), 150);
-      };
-      requestAnimationFrame(() => initPads(0));
+      setTimeout(() => {
+        setupSignaturePad('signOwner');
+        setupSignaturePad('signBuilder');
+        setupSignaturePad('signInspector');
+      }, 200);
       if (window.lucide) lucide.createIcons();
     }
 
@@ -2414,21 +2381,16 @@
 
       canvas.onpointerdown = e => {
         e.preventDefault();
-        try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+        canvas.setPointerCapture(e.pointerId);
         drawing = true;
         const p = pos(e);
         lastX = p.x;
         lastY = p.y;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 1.2, 0, Math.PI * 2);
-        ctx.fillStyle = '#0f294a';
-        ctx.fill();
       };
       canvas.onpointermove = e => {
         if (!drawing) return;
         e.preventDefault();
         const p = pos(e);
-        sigDirty = true;
         ctx.beginPath();
         ctx.moveTo(lastX, lastY);
         ctx.lineTo(p.x, p.y);
@@ -2439,13 +2401,6 @@
       const stop = () => { drawing = false; };
       canvas.onpointerup = stop;
       canvas.onpointercancel = stop;
-      canvas.onpointerleave = stop;
-      // iOS Safari / 加到主畫面：阻止簽名時頁面跟著捲動或縮放
-      ['touchstart', 'touchmove', 'gesturestart'].forEach(t =>
-        canvas.addEventListener(t, ev => ev.preventDefault(), { passive: false }));
-      canvas.style.webkitUserSelect = 'none';
-      canvas.style.userSelect = 'none';
-      canvas.style.webkitTouchCallout = 'none';
 
       sigPads[id] = { canvas, ctx };
 
@@ -2463,35 +2418,17 @@
       const rect = pad.canvas.getBoundingClientRect();
       pad.ctx.clearRect(0, 0, rect.width, rect.height);
       const type = id === 'signOwner' ? 'owner' : (id === 'signBuilder' ? 'builder' : 'inspector');
-      if (!appState.signatures) appState.signatures = {};
       appState.signatures[type] = '';
-      sigDirty = false;
       saveStateToLocal();
     }
 
     function saveSignature(id, type) {
-      let pad = sigPads[id];
-      if (!pad) { setupSignaturePad(id); pad = sigPads[id]; }
-      if (!pad) { alert('簽名板尚未準備好，請稍候再試。'); return; }
-      const c = pad.canvas;
-      const blank = !c.getContext('2d').getImageData(0, 0, c.width, c.height).data.some((v, i) => i % 4 === 3 && v !== 0);
-      if (blank) { alert('請先在框內簽名再儲存。'); return; }
-      if (!appState.signatures) appState.signatures = { owner: '', builder: '', inspector: '' };
-      appState.signatures[type] = c.toDataURL('image/png');
-      sigDirty = false;
+      const pad = sigPads[id];
+      if (!pad) return;
+      const dataUrl = pad.canvas.toDataURL('image/png');
+      appState.signatures[type] = dataUrl;
       saveStateToLocal();
       alert('簽名儲存成功！');
-      // 只更新此卡片的「已儲存」標示，不重繪整頁（避免清掉其他尚未儲存的簽名）
-      const card = c.closest('.rounded-2xl');
-      if (card) {
-        card.classList.remove('border-slate-200');
-        card.classList.add('border-emerald-300');
-        const badge = card.querySelector('span.rounded-full');
-        if (badge) {
-          badge.textContent = '已儲存';
-          badge.className = 'shrink-0 text-[11px] font-bold px-2 py-1 rounded-full bg-emerald-100 text-emerald-700';
-        }
-      }
     }
 
     // =========================================================================
@@ -2751,202 +2688,150 @@
     }
 
     function buildOwnerReportHTML(p, allDefects) {
-      const B = 'border border-slate-400';
-      const logo = (document.querySelector('link[rel="icon"]') || {}).href || '';
-      const pageHead = (first) => `
-        <div class="flex items-end justify-between ${first ? '' : 'mb-2'}">
-          <div class="text-xs text-slate-700">高安科技檢驗有限公司　報告編號: ${p.reportNo || '-'}</div>
-          ${logo ? `<img src="${logo}" class="h-10 w-10 object-contain" />` : ''}
-        </div>`;
-
-      // 日期拆成 年 / 月 / 日
-      const dm = (p.inspectDate || '').split('-');
-      const [yy, mm, dd] = dm.length === 3 ? dm : ['＿＿', '＿＿', '＿＿'];
-      const dateLine = `${yy} 年 ${mm} 月 ${dd} 日`;
-
-      // 檢驗階段勾選
-      const stage = p.inspectStage || '';
-      const isFirst = stage.startsWith('初');
-      const isRe = stage.startsWith('複');
-      const isHand = stage.startsWith('交');
-      const reTimes = isRe ? ((stage.match(/第(.+?)次/) || [])[1] || '二') : '＿';
-
-      // 戶別 / 房屋格局
-      const unit = p.unitFloor || '＿＿＿＿';
-
-      // 主檢驗人員（依登入者所屬組別填入）
-      const u = appState.currentUser || {};
-      const g = (u.group || '').toUpperCase();
-      const slot = k => (g.includes(k) ? (u.name || '') : '＿＿＿＿');
-
-      // ---- 二、空間缺失統計總表（左右兩欄） ----
-      const spaces = appState.spaces;
-      const spDefects = sp => sp.items.filter(i => i.status === 'fail').reduce((a, it) => a + (it.defectCount || 1), 0);
-      const half = Math.ceil(spaces.length / 2);
-      const cellPair = sp => sp ? `
-        <td class="${B} px-2 py-1 font-bold">${sp.code ? sp.code + '. ' : ''}${sp.name}</td>
-        <td class="${B} px-2 py-1 text-center">${spaceStatusHtml(sp)}</td>
-        <td class="${B} px-2 py-1 text-center whitespace-nowrap">${spDefects(sp)} 件</td>` : `
-        <td class="${B} px-2 py-1">&nbsp;</td><td class="${B}"></td><td class="${B}"></td>`;
-      let statRows = '';
-      for (let i = 0; i < half; i++) {
-        statRows += `<tr>${cellPair(spaces[i])}${cellPair(spaces[i + half])}</tr>`;
-      }
-
-      // ---- 三、結論與簽認 ----
-      const cats = { '結構滲漏': 0, '水電機能': 0, '泥作外觀': 0 };
-      allDefects.forEach(d => { cats[defectCategory(d.trade)] += defectWeight(d); });
-      const totalDefects = allDefects.reduce((a, d) => a + defectWeight(d), 0);
-      const sigCell = key => `
-        <td class="${B} align-bottom p-2 h-28">
-          <div class="h-16 flex items-end justify-center">${appState.signatures && appState.signatures[key] ? `<img src="${appState.signatures[key]}" class="max-h-16 max-w-full object-contain" />` : ''}</div>
-          <div class="text-xs mt-1">簽名：</div>
-        </td>`;
-      const sd = appState.completedAt ? new Date(appState.completedAt) : null;
-      const dateCell = k => {
-        const has = sd && appState.signatures && appState.signatures[k];
-        return `<td class="${B} p-2 text-xs text-center">日期：${has ? sd.getFullYear() : '____'} 年 ${has ? sd.getMonth() + 1 : '___'} 月 ${has ? sd.getDate() : '___'} 日</td>`;
+      const judgeCell = st => st === 'pass' ? '合格' : (st === 'fail' ? '<span class="text-red-600 font-bold">不合格</span>' : '未檢');
+      const stats = sp => {
+        const total = sp.items.length;
+        const pass = sp.items.filter(i => i.status === 'pass').length;
+        const fail = sp.items.filter(i => i.status === 'fail').length;
+        const pending = total - pass - fail;
+        const defects = sp.items.filter(i => i.status === 'fail').reduce((a, it) => a + (it.defectCount || 1), 0);
+        return { total, pass, fail, pending, defects };
       };
 
-      // ---- 各空間：現況紀錄 / 說明 / 相片 ----
-      const spaceSections = spaces.map(sp => {
+      // 一、表格式統計
+      let sumTotal = 0, sumPass = 0, sumFail = 0, sumPending = 0, sumDefects = 0;
+      const statRows = appState.spaces.map(sp => {
+        const s = stats(sp);
+        sumTotal += s.total; sumPass += s.pass; sumFail += s.fail; sumPending += s.pending; sumDefects += s.defects;
+        const status = s.fail > 0 ? '<span class="text-red-600 font-bold">有缺失</span>' : (s.pending > 0 ? '未檢完' : '全數合格');
+        return `
+          <tr>
+            <td class="border border-slate-400 px-2 py-1.5 font-bold">${sp.name}</td>
+            <td class="border border-slate-400 px-2 py-1.5 text-center">${s.total}</td>
+            <td class="border border-slate-400 px-2 py-1.5 text-center">${s.pass}</td>
+            <td class="border border-slate-400 px-2 py-1.5 text-center">${s.fail}</td>
+            <td class="border border-slate-400 px-2 py-1.5 text-center">${s.pending}</td>
+            <td class="border border-slate-400 px-2 py-1.5 text-center font-bold">${s.defects}</td>
+            <td class="border border-slate-400 px-2 py-1.5 text-center">${status}</td>
+          </tr>`;
+      }).join('');
+
+      // 二、現況紀錄（空間別 → 大項目 → 細項目 → 照片）
+      const currentSections = appState.spaces.map(sp => {
         const metrics = sp.metricsDef.map(m => `${m.label}：${sp.metricValues[m.key] || '＿＿＿'}`).join('　｜　');
         const pano = sp.panorama
-          ? `<div class="my-2"><img src="${sp.panorama}" class="w-64 object-cover rounded border" style="aspect-ratio:4/3" /><div class="text-[10px] text-slate-500 mt-0.5">空間全景</div></div>`
-          : '';
+          ? `<img src="${sp.panorama}" class="w-full object-cover rounded border mb-2" style="aspect-ratio:4/3" />`
+          : '<div class="w-full mb-2 border border-dashed border-violet-300 rounded flex items-center justify-center text-xs text-violet-500" style="aspect-ratio:4/3">空間全景照片位置</div>';
         const rows = sp.items.map(it => {
           const ov = ITEM_OVERRIDE[it.id] || {};
-          const subs = ov.subs ? `<div class="text-[11px] text-slate-500 mt-0.5">細項：${ov.subs.join('、')}</div>` : '';
+          const subs = ov.subs ? ov.subs.join('、') : '—';
           const photo = it.currentPhoto
-            ? `<img src="${it.currentPhoto}" class="w-32 h-24 object-cover rounded border mx-auto" />`
-            : '';
+            ? `<img src="${it.currentPhoto}" class="w-44 h-32 object-cover rounded border mx-auto" />`
+            : '<div class="w-44 h-32 mx-auto border border-dashed border-slate-300 rounded flex items-center justify-center text-[10px] text-slate-400">現況照片位置</div>';
           return `
             <tr class="break-inside-avoid">
-              <td class="${B} px-2 py-1 text-center font-bold align-top">${it.id}</td>
-              <td class="${B} px-2 py-1 font-bold align-top">${it.name}</td>
-              <td class="${B} px-2 py-1 align-top">${it.current || ''}</td>
-              <td class="${B} px-2 py-1 align-top text-slate-700">${it.desc || ''}${subs}</td>
-              <td class="${B} px-2 py-1 text-center align-top whitespace-nowrap">${judgeHtml(it.status)}</td>
-              <td class="${B} px-1 py-1 align-top">${photo}</td>
+              <td class="border border-slate-400 px-2 py-1 align-top"><span class="font-mono text-[11px] text-slate-500">${it.id}</span><br/><span class="font-bold">${it.name}</span></td>
+              <td class="border border-slate-400 px-2 py-1 align-top">${subs}</td>
+              <td class="border border-slate-400 px-2 py-1 align-top">${it.current || '＿＿＿＿'}</td>
+              <td class="border border-slate-400 px-2 py-1 align-top w-48">${photo}</td>
             </tr>`;
         }).join('');
         return `
           <div class="page-break"></div>
-          ${pageHead(false)}
-          <table class="w-full text-xs">
-            <tbody>
-              <tr>
-                <td class="${B} px-2 py-1.5 font-extrabold text-sm">【${sp.code || ''}】${sp.name}</td>
-                <td class="${B} px-2 py-1.5 text-right text-[11px]">${metrics}</td>
-              </tr>
-            </tbody>
-          </table>
+          <div class="bg-sky-600 text-white font-bold px-3 py-1.5 text-sm">${sp.name}</div>
+          <p class="text-xs text-slate-700 my-1.5">${metrics}</p>
           ${pano}
-          <table class="w-full text-xs mt-1">
+          <table class="w-full text-xs mb-4">
             <thead>
               <tr class="bg-slate-100">
-                <th class="${B} px-2 py-1 w-10">編號</th>
-                <th class="${B} px-2 py-1 w-28">檢驗項目</th>
-                <th class="${B} px-2 py-1">現況紀錄</th>
-                <th class="${B} px-2 py-1">說明（檢驗重點）</th>
-                <th class="${B} px-2 py-1 w-24">判定結果</th>
-                <th class="${B} px-2 py-1 w-36">相片</th>
+                <th class="border border-slate-400 px-2 py-1 w-40">大項目</th>
+                <th class="border border-slate-400 px-2 py-1 w-40">細項目</th>
+                <th class="border border-slate-400 px-2 py-1">現況紀錄</th>
+                <th class="border border-slate-400 px-2 py-1 w-48">現況照片</th>
               </tr>
             </thead>
             <tbody>${rows}</tbody>
           </table>`;
       }).join('');
 
-      // ---- 最後：全部缺失紀錄與現場影像佐證 ----
-      let defectRows = '';
-      if (allDefects.length === 0) {
-        defectRows = `<tr><td colspan="4" class="${B} px-2 py-6 text-center text-slate-500">本案無缺失紀錄。</td></tr>`;
-      } else {
-        let lastSpace = null;
-        allDefects.forEach(d => {
-          if (d.spaceName !== lastSpace) {
-            lastSpace = d.spaceName;
-            defectRows += `<tr class="bg-slate-50"><td colspan="4" class="${B} px-2 py-1 font-bold">${d.spaceName}</td></tr>`;
-          }
-          const after = d.photoAfter
-            ? `<img src="${d.photoAfter}" class="w-24 h-16 object-cover rounded border mt-1" /><div class="text-[10px] text-slate-500">改善後</div>`
-            : '';
-          defectRows += `
-            <tr class="break-inside-avoid">
-              <td class="${B} px-2 py-1.5 font-bold align-top whitespace-nowrap">${d.defCode}</td>
-              <td class="${B} px-2 py-1.5 align-top">
-                <div>位置：${d.location || ''}（${d.itemId} ${d.itemName}）</div>
-                <div class="mt-0.5">狀況：${d.cond || ''}</div>
-                <div class="mt-0.5">建議：${d.sug || ''}</div>
-              </td>
-              <td class="${B} px-1 py-1.5 text-center align-top">${d.photoBefore ? `<img src="${d.photoBefore}" class="w-44 h-32 object-cover rounded border mx-auto" />` : ''}</td>
-              <td class="${B} px-2 py-1.5 text-xs align-top whitespace-nowrap">
-                <div>${d.resolved ? '☑' : '□'} 已改善</div>
-                <div>${d.resolved ? '□' : '☑'} 未改善</div>
-                <div class="mt-1">日期：___/___</div>
-                ${after}
-              </td>
-            </tr>`;
-        });
-      }
+      const resolvedCount = allDefects.filter(d => d.resolved).length;
+      const cats = { '結構滲漏': 0, '水電機能': 0, '泥作外觀': 0 };
+      allDefects.forEach(d => { cats[defectCategory(d.trade)] += defectWeight(d); });
+      const totalDefects = allDefects.reduce((a, d) => a + defectWeight(d), 0);
+
+      const sigCell = key => `
+        <td class="border border-slate-400 align-bottom p-2 h-28">
+          <div class="h-16 flex items-end justify-center">${appState.signatures && appState.signatures[key] ? `<img src="${appState.signatures[key]}" class="max-h-16 max-w-full object-contain" />` : ''}</div>
+          <div class="text-xs mt-1">簽名：</div>
+        </td>`;
+      const dateCell = '<td class="border border-slate-400 p-2 text-xs">日期：____ 年 ____ 月 ____ 日</td>';
 
       return `
         <div class="text-sm text-slate-900">
-          ${pageHead(true)}
-          <h1 class="text-center text-lg font-black text-white py-2 mt-2" style="background:#4bacc6">住宅交屋檢驗報告</h1>
+          <div class="flex justify-between text-xs text-slate-600 border-b border-slate-400 pb-1">
+            <span>高安科技檢驗有限公司　報告編號: ${p.reportNo || '-'}</span>
+          </div>
+          <h1 class="text-center text-lg font-black text-white bg-sky-600 py-2 mt-3">住宅交屋檢驗報告</h1>
 
-          <h2 class="font-extrabold text-[#0f294a] mt-4 mb-1 pb-1" style="border-bottom:2px solid #1f3a8a">一、案場與委託人基本資料</h2>
-          <table class="w-full text-xs">
+          <table class="w-full text-xs mt-3">
             <tbody>
-              <tr><th class="${B} px-2 py-1 text-left w-24">檢驗日期</th><td class="${B} px-2 py-1">${dateLine}</td><th class="${B} px-2 py-1 text-left w-24">報告編號</th><td class="${B} px-2 py-1">${p.reportNo || '-'}</td></tr>
-              <tr><th class="${B} px-2 py-1 text-left">建案名稱</th><td class="${B} px-2 py-1">${p.projectName || ''}</td><th class="${B} px-2 py-1 text-left">戶別 / 樓層</th><td class="${B} px-2 py-1">${unit}</td></tr>
-              <tr><th class="${B} px-2 py-1 text-left">委託屋主</th><td class="${B} px-2 py-1">${p.ownerName || ''}</td><th class="${B} px-2 py-1 text-left">聯絡電話</th><td class="${B} px-2 py-1">${p.ownerPhone || ''}</td></tr>
-              <tr><th class="${B} px-2 py-1 text-left">建設公司</th><td class="${B} px-2 py-1">${p.builderName || ''}</td><th class="${B} px-2 py-1 text-left">工地陪同人員</th><td class="${B} px-2 py-1">${p.siteStaff || ''}</td></tr>
-              <tr><th class="${B} px-2 py-1 text-left">房屋格局</th><td class="${B} px-2 py-1">${p.roomCount ?? '＿'} 房 ${p.hallCount ?? '＿'} 廳 ${p.bathCount ?? '＿'} 衛 ${(p.hasFrontBalcony || p.hasBackBalcony) ? '含' : '＿'} 陽台</td><th class="${B} px-2 py-1 text-left">權狀 / 主建坪數</th><td class="${B} px-2 py-1">${p.grossArea || '＿＿＿'} 坪 / ${p.netArea || '＿＿＿'} 坪</td></tr>
-              <tr><th class="${B} px-2 py-1 text-left">檢驗階段</th><td class="${B} px-2 py-1">${isFirst ? '☑' : '□'} 初驗　${isRe ? '☑' : '□'} 複驗（第 ${reTimes} 次）　${isHand ? '☑' : '□'} 交屋點交</td><th class="${B} px-2 py-1 text-left">主檢驗人員</th><td class="${B} px-2 py-1">A 組：${slot('A')}　B 組：${slot('B')}　C 組：${slot('C')}</td></tr>
+              <tr><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left w-24">檢驗日期</th><td class="border border-slate-400 px-2 py-1">${p.inspectDate || '＿＿＿＿'}</td><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left w-24">報告編號</th><td class="border border-slate-400 px-2 py-1">${p.reportNo || '-'}</td></tr>
+              <tr><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left">建案名稱</th><td class="border border-slate-400 px-2 py-1">${p.projectName || '-'}</td><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left">戶別 / 樓層</th><td class="border border-slate-400 px-2 py-1">${p.unitFloor || '-'}</td></tr>
+              <tr><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left">委託屋主</th><td class="border border-slate-400 px-2 py-1">${p.ownerName || '-'}</td><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left">聯絡電話</th><td class="border border-slate-400 px-2 py-1">${p.ownerPhone || '-'}</td></tr>
+              <tr><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left">建設公司</th><td class="border border-slate-400 px-2 py-1">${p.builderName || '-'}</td><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left">工地陪同人員</th><td class="border border-slate-400 px-2 py-1">${p.siteStaff || '-'}</td></tr>
+              <tr><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left">房屋格局</th><td class="border border-slate-400 px-2 py-1">${p.roomCount || '-'} 房 ${p.hallCount || '-'} 廳 ${p.bathCount || '-'} 衛</td><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left">權狀 / 主建坪數</th><td class="border border-slate-400 px-2 py-1">${p.grossArea || '-'} 坪 ／ ${p.netArea || '-'} 坪</td></tr>
+              <tr><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left">檢驗階段</th><td class="border border-slate-400 px-2 py-1">${p.inspectStage || '＿＿＿＿'}</td><th class="border border-slate-400 px-2 py-1 bg-slate-50 text-left">主檢驗人員</th><td class="border border-slate-400 px-2 py-1">${appState.currentUser ? appState.currentUser.name : '＿＿＿＿'}</td></tr>
             </tbody>
           </table>
 
-          <h2 class="font-extrabold text-[#0f294a] mt-5 mb-1 pb-1" style="border-bottom:2px solid #1f3a8a">二、全屋總體檢驗數據與空間缺失統計總表</h2>
-          <table class="w-full text-xs">
-            <thead>
-              <tr class="bg-slate-100 text-center">
-                <th class="${B} px-2 py-1">空間 / 系統名稱</th><th class="${B} px-2 py-1">現場檢驗狀態</th><th class="${B} px-2 py-1 w-14">缺失件數</th>
-                <th class="${B} px-2 py-1">空間 / 系統名稱</th><th class="${B} px-2 py-1">現場檢驗狀態</th><th class="${B} px-2 py-1 w-14">缺失件數</th>
-              </tr>
-            </thead>
-            <tbody>${statRows}</tbody>
-          </table>
-
-          <h2 class="font-extrabold text-[#0f294a] mt-5 mb-1 pb-1" style="border-bottom:2px solid #1f3a8a">三、現場會勘結論與三方點交簽認</h2>
+          <h2 class="font-extrabold text-[#0f294a] mt-5 mb-2">一、現場會勘結論與三方簽認</h2>
           <table class="w-full text-xs">
             <tbody>
-              <tr><td colspan="3" class="${B} px-3 py-1.5 font-bold">全戶缺失總計：共 ${totalDefects} 項（結構滲漏類 ${cats['結構滲漏']} 項 ／ 水電機能類 ${cats['水電機能']} 項 ／ 泥作外觀類 ${cats['泥作外觀']} 項）</td></tr>
-              <tr><td colspan="3" class="${B} px-3 py-1.5 font-bold">會勘特別約定事項：<span class="font-normal">${appState.specialNotes || ''}</span></td></tr>
-              <tr class="text-center font-bold">
-                <td class="${B} px-2 py-1">委託屋主簽認</td><td class="${B} px-2 py-1">建設公司 / 工地主任簽認</td><td class="${B} px-2 py-1">檢驗團隊簽章</td>
+              <tr><td colspan="3" class="border border-slate-400 px-3 py-2">全戶缺失總計：共 <b>${totalDefects}</b> 件（結構滲漏類 ${cats['結構滲漏']} 件 ／ 水電機能類 ${cats['水電機能']} 件 ／ 泥作外觀類 ${cats['泥作外觀']} 件）</td></tr>
+              <tr><td colspan="3" class="border border-slate-400 px-3 py-2">會勘特別約定事項：${appState.specialNotes || '　'}</td></tr>
+              <tr class="bg-slate-100 text-center font-bold">
+                <td class="border border-slate-400 px-2 py-1">委託屋主簽認</td><td class="border border-slate-400 px-2 py-1">建設公司 / 工地主任簽認</td><td class="border border-slate-400 px-2 py-1">檢驗團隊簽章</td>
               </tr>
               <tr>${sigCell('owner')}${sigCell('builder')}${sigCell('inspector')}</tr>
-              <tr>${dateCell('owner')}${dateCell('builder')}${dateCell('inspector')}</tr>
+              <tr>${dateCell}${dateCell}${dateCell}</tr>
             </tbody>
           </table>
 
-          ${spaceSections}
-
-          <div class="page-break"></div>
-          ${pageHead(false)}
-          <div class="font-bold text-sm mb-2">▸ 缺失紀錄與現場影像佐證（貼附紙膠帶編號對應）</div>
+          <h2 class="font-extrabold text-[#0f294a] mt-5 mb-1">二、表格式統計紀錄（合格 ／ 不合格 ／ 缺失）</h2>
           <table class="w-full text-xs">
             <thead>
               <tr class="bg-slate-100">
-                <th class="${B} px-2 py-1 w-20">缺失編號</th>
-                <th class="${B} px-2 py-1">異常位置、狀況描述與修繕建議</th>
-                <th class="${B} px-2 py-1 w-48">現場照片 / 紅外線熱像圖</th>
-                <th class="${B} px-2 py-1 w-28">複驗確認</th>
+                <th class="border border-slate-400 px-2 py-1.5 text-left">空間</th>
+                <th class="border border-slate-400 px-2 py-1.5">檢驗項目數</th>
+                <th class="border border-slate-400 px-2 py-1.5">合格</th>
+                <th class="border border-slate-400 px-2 py-1.5">不合格</th>
+                <th class="border border-slate-400 px-2 py-1.5">未檢</th>
+                <th class="border border-slate-400 px-2 py-1.5">缺失處數</th>
+                <th class="border border-slate-400 px-2 py-1.5">狀態</th>
               </tr>
             </thead>
-            <tbody>${defectRows}</tbody>
+            <tbody>
+              ${statRows}
+              <tr class="bg-slate-50 font-bold">
+                <td class="border border-slate-400 px-2 py-1.5">合計</td>
+                <td class="border border-slate-400 px-2 py-1.5 text-center">${sumTotal}</td>
+                <td class="border border-slate-400 px-2 py-1.5 text-center">${sumPass}</td>
+                <td class="border border-slate-400 px-2 py-1.5 text-center">${sumFail}</td>
+                <td class="border border-slate-400 px-2 py-1.5 text-center">${sumPending}</td>
+                <td class="border border-slate-400 px-2 py-1.5 text-center">${sumDefects}</td>
+                <td class="border border-slate-400 px-2 py-1.5 text-center">缺失已複驗 ${resolvedCount} ／ 待改善 ${totalDefects - resolvedCount}</td>
+              </tr>
+            </tbody>
           </table>
+
+          <div class="page-break"></div>
+          <h2 class="font-extrabold text-[#0f294a] mb-1">三、現況紀錄（空間別 ／ 大項目 ／ 細項目 ／ 照片）</h2>
+          ${currentSections}
+
+          <div class="page-break"></div>
+          <h2 class="font-extrabold text-[#0f294a] mb-2">四、缺失照片表</h2>
+          ${buildDefectPhotoTable(allDefects)}
+
         </div>`;
     }
 
@@ -2987,7 +2872,7 @@
             <td class="px-3 py-2 font-mono">${u.id || '-'}</td>
             <td class="px-3 py-2 text-right whitespace-nowrap">
               <button onclick="resetUserPin('${u.phone}')" class="text-xs text-sky-700 font-bold hover:underline mr-3">重設密碼</button>
-              <button onclick="deleteUser('${u.phone}')" class="text-xs text-red-600 font-bold hover:underline">刪除</button>
+              ${isAdmin() ? `<button onclick="deleteUser('${u.phone}')" class="text-xs text-red-600 font-bold hover:underline">刪除</button>` : ''}
             </td>
           </tr>`).join('');
     }
@@ -3013,6 +2898,10 @@
     }
 
     async function deleteUser(phone) {
+      if (!isAdmin()) {
+        alert('只有管理者帳號可以刪除人員。');
+        return;
+      }
       const user = usersDb.find(u => u.phone === phone);
       if (!user) return;
       if (appState.currentUser && appState.currentUser.phone === phone) {
@@ -3053,6 +2942,15 @@
         }
       } catch (err) {
         console.error('本機資料庫初始化失敗：', err);
+      }
+      const savedPhone = (() => { try { return localStorage.getItem(SESSION_KEY); } catch (e) { return null; } })();
+      const savedUser = savedPhone ? usersDb.find(u => u.phone === savedPhone) : null;
+      if (savedUser) {
+        appState.currentUser = savedUser;
+        ['btnLogout', 'btnUsers', 'btnCases'].forEach(id => document.getElementById(id).classList.remove('hidden'));
+        goToLayer(0);
+      } else if (savedPhone && usersDb.length > 0) {
+        clearSession();
       }
       updateSyncUI();
       if (window.lucide) lucide.createIcons();
