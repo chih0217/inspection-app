@@ -700,6 +700,7 @@
     };
 
     let pendingPhotoTarget = null;
+    let sigDirty = false; // 簽名板有尚未按「儲存簽名」的筆跡
     const sigPads = {};
 
     // 模擬用戶與核定人員資料庫
@@ -788,19 +789,28 @@
         badge.className = 'cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-500/20 text-amber-200 border border-amber-400/40';
         dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-ping';
         text.textContent = '離線暫存中・照片已存手機';
+      } else if (cloudError) {
+        badge.className = 'cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-red-500/20 text-red-200 border border-red-400/40';
+        dot.className = 'w-2 h-2 rounded-full bg-red-400 animate-ping';
+        text.textContent = '雲端同步失敗・稍後自動重試';
       } else {
         badge.className = 'cursor-pointer flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-200 border border-emerald-400/30';
         dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-        text.textContent = '已連線・資料已同步儲存';
+        text.textContent = localDirty ? '同步中…' : '已連線・資料已同步儲存';
       }
     }
 
     window.addEventListener('online', () => saveStateToLocal());
     window.addEventListener('offline', () => updateSyncUI());
 
-    function manualSync() {
-      saveStateToLocal();
-      alert('本機資料庫與雲端狀態確認同步完成！');
+    async function manualSync() {
+      await saveStateToLocal();
+      clearTimeout(cloudSaveTimer);
+      const up = await saveCaseToCloud(true);
+      if (up) {
+        await pullRemoteChanges(true);
+        alert('已與雲端同步完成！');
+      }
     }
 
     // =========================================================================
@@ -1010,20 +1020,27 @@
     }
 
     let cloudSaveTimer = null;
+    let localDirty = false;       // 本機有尚未上傳的變更
+    let suppressCloud = false;    // 從雲端拉取後重繪時，不要再回傳
+    let lastCloudAt = null;       // 本機所知的雲端最新 updated_at
+    let cloudError = false;
     function scheduleCloudSave() {
+      if (suppressCloud) return;
+      localDirty = true;
       clearTimeout(cloudSaveTimer);
-      cloudSaveTimer = setTimeout(saveCaseToCloud, 1500);
+      cloudSaveTimer = setTimeout(() => saveCaseToCloud(), 1500);
     }
 
     async function saveCaseToCloud(notify = false) {
       if (!appState.property.reportNo || appState.spaces.length === 0 || !appState.currentUser) return false;
       try {
         requireCloud();
+        const row = buildCaseRow();
         if (!appState.property.cloudSaved) {
           // 第一次存檔：用 insert，若流水號被別台裝置搶先使用就自動改號，避免覆蓋別人的案件
           let saved = false;
           for (let attempt = 0; attempt < 3 && !saved; attempt++) {
-            const { error } = await sb.from('inspections').insert(buildCaseRow());
+            const { error } = await sb.from('inspections').insert({ ...row, report_no: appState.property.reportNo });
             if (!error) { saved = true; break; }
             if (error.code !== '23505') throw error;
             await generateAutoReportNo();
@@ -1032,16 +1049,72 @@
           if (!saved) throw new Error('流水號衝突，請重新整理後再試');
           appState.property.cloudSaved = true;
         } else {
-          const { error } = await sb.from('inspections').update(buildCaseRow()).eq('report_no', appState.property.reportNo);
+          const { error } = await sb.from('inspections').update(row).eq('report_no', appState.property.reportNo);
           if (error) throw error;
         }
+        lastCloudAt = row.updated_at;
+        localDirty = false;
+        cloudError = false;
+        updateSyncUI();
         return true;
       } catch (err) {
         console.error('案件雲端同步失敗：', err);
+        cloudError = true;
+        updateSyncUI();
+        clearTimeout(cloudSaveTimer);
+        cloudSaveTimer = setTimeout(() => saveCaseToCloud(), 15000); // 失敗後自動重試
         if (notify) alert('雲端同步失敗：' + err.message);
         return false;
       }
     }
+
+    // ---------- 自動從雲端拉取其他裝置的更新 ----------
+    let pulling = false;
+    async function pullRemoteChanges(force = false) {
+      if (pulling || !sb || !navigator.onLine) return;
+      const p = appState.property;
+      if (!appState.currentUser || !p.reportNo || !p.cloudSaved || appState.spaces.length === 0) return;
+      if (localDirty || sigDirty) return; // 本機有尚未上傳/尚未儲存的內容，先不覆蓋
+      if (!force && document.hidden) return;
+      const ae = document.activeElement;
+      if (!force && ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+      pulling = true;
+      try {
+        const { data: meta, error: e1 } = await sb.from('inspections').select('updated_at').eq('report_no', p.reportNo).single();
+        if (e1 || !meta) return;
+        if (lastCloudAt && new Date(meta.updated_at) <= new Date(lastCloudAt)) return;
+        const { data, error: e2 } = await sb.from('inspections').select('data, updated_at').eq('report_no', p.reportNo).single();
+        if (e2 || !data) return;
+        if (localDirty || sigDirty) return;
+        const keep = { currentUser: appState.currentUser, currentLayer: appState.currentLayer, activeSpaceId: appState.activeSpaceId };
+        suppressCloud = true;
+        try {
+          appState = data.data;
+          appState.currentUser = keep.currentUser;
+          appState.currentLayer = keep.currentLayer;
+          if (appState.spaces.some(sp => sp.id === keep.activeSpaceId) || keep.activeSpaceId === 'DEFECT_LIST' || keep.activeSpaceId === 'SIGN') {
+            appState.activeSpaceId = keep.activeSpaceId;
+          }
+          appState.property.cloudSaved = true;
+          lastCloudAt = data.updated_at;
+          restoreFormInputs();
+          if (appState.currentLayer === 3) renderLayer3();
+          if (window.lucide) lucide.createIcons();
+        } finally {
+          suppressCloud = false;
+        }
+        const t = document.getElementById('syncText');
+        if (t) { t.textContent = '已同步其他裝置的最新資料'; setTimeout(updateSyncUI, 2500); }
+      } catch (err) {
+        console.error('拉取雲端更新失敗：', err);
+      } finally {
+        pulling = false;
+      }
+    }
+    setInterval(() => pullRemoteChanges(), 6000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) pullRemoteChanges(true); });
+    window.addEventListener('focus', () => pullRemoteChanges(true));
+    window.addEventListener('pageshow', () => pullRemoteChanges(true));
 
     // ---------- 資料庫（案件列表 / 搜尋 / 調取 / 刪除 / 匯入舊資料） ----------
     function searchAndLoadCase() {
@@ -1104,12 +1177,14 @@
     async function openCaseByNo(reportNo) {
       try {
         requireCloud();
-        const { data, error } = await sb.from('inspections').select('data').eq('report_no', reportNo).single();
+        const { data, error } = await sb.from('inspections').select('data, updated_at').eq('report_no', reportNo).single();
         if (error) throw error;
         const currentUser = appState.currentUser;
         appState = data.data;
         appState.currentUser = currentUser;
         appState.property.cloudSaved = true;
+        lastCloudAt = data.updated_at;
+        localDirty = false;
         closeCaseManager();
         restoreFormInputs();
         goToLayer(3);
@@ -2220,6 +2295,7 @@
     }
 
     function renderSignView(allDefects) {
+      sigDirty = false;
       const workspace = document.getElementById('inspectionWorkspace');
       const sg = appState.signatures || {};
       const ok = k => !!sg[k];
@@ -2348,6 +2424,7 @@
         if (!drawing) return;
         e.preventDefault();
         const p = pos(e);
+        sigDirty = true;
         ctx.beginPath();
         ctx.moveTo(lastX, lastY);
         ctx.lineTo(p.x, p.y);
@@ -2384,6 +2461,7 @@
       const type = id === 'signOwner' ? 'owner' : (id === 'signBuilder' ? 'builder' : 'inspector');
       if (!appState.signatures) appState.signatures = {};
       appState.signatures[type] = '';
+      sigDirty = false;
       saveStateToLocal();
     }
 
@@ -2396,6 +2474,7 @@
       if (blank) { alert('請先在框內簽名再儲存。'); return; }
       if (!appState.signatures) appState.signatures = { owner: '', builder: '', inspector: '' };
       appState.signatures[type] = c.toDataURL('image/png');
+      sigDirty = false;
       saveStateToLocal();
       alert('簽名儲存成功！');
       // 只更新此卡片的「已儲存」標示，不重繪整頁（避免清掉其他尚未儲存的簽名）
