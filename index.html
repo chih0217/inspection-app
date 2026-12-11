@@ -7,6 +7,7 @@
   <title>高安科技檢驗有限公司 - 數位驗屋檢驗系統</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
     body {
@@ -566,6 +567,16 @@
     // =========================================================================
     const DB_NAME = 'GaoAnInspectionDB_v3';
     const DB_VERSION = 4;
+
+    // ===== 雲端資料庫設定（Supabase）=====
+    // 請到 Supabase 專案的 Project Settings > API 複製下面兩個值。只能放 anon public key，絕對不可放 service_role key。
+    const SUPABASE_URL = 'https://wfkavyxpwosgrvxkxozs.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_jgM2dFs1YDaSNezliVWDwQ_V7qwp7mX';
+    const sb = (typeof supabase !== 'undefined') ? supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+    function requireCloud() {
+      if (!sb) throw new Error('雲端函式庫未載入，請確認網路可連到 cdn.jsdelivr.net');
+      if (!window.crypto || !crypto.subtle) throw new Error('此瀏覽器不支援加密功能，請改用 https 或 localhost 開啟');
+    }
     let idb = null;
 
     let appState = {
@@ -604,9 +615,7 @@
     let pendingPhotoTarget = null;
 
     // 模擬用戶與核定人員資料庫
-    let usersDb = [
-      { name: '林建宏', phone: '0912345678', pin: '1234', group: 'A組', id: 'GA-001', role: '檢驗人員' }
-    ];
+    let usersDb = [];
 
     // 歷史驗屋案件庫
     let casesDb = [];
@@ -639,16 +648,6 @@
       return new Promise((resolve) => {
         const tx = idb.transaction(['users', 'inspections', 'cases'], 'readonly');
         
-        const usersReq = tx.objectStore('users').getAll();
-        usersReq.onsuccess = () => {
-          if (usersReq.result && usersReq.result.length > 0) {
-            usersDb = usersReq.result;
-          } else {
-            const txW = idb.transaction(['users'], 'readwrite');
-            txW.objectStore('users').put(usersDb[0]);
-          }
-        };
-
         const insReq = tx.objectStore('inspections').getAll();
         insReq.onsuccess = () => {
           if (insReq.result) casesDb = insReq.result;
@@ -730,10 +729,12 @@
 
     async function handleLogin(e) {
       e.preventDefault();
+      try { requireCloud(); } catch (err) { alert('登入失敗：' + err.message); return; }
       const phone = document.getElementById('loginPhone').value.trim();
       const pin = document.getElementById('loginPin').value.trim();
 
-      const user = usersDb.find(u => u.phone === phone && u.pin === pin);
+      const pinHash = await hashPin(phone, pin);
+      const user = usersDb.find(u => u.phone === phone && u.pinHash === pinHash);
       if (!user) {
         alert('登入失敗：手機號碼或4位數密碼不正確！');
         return;
@@ -746,29 +747,57 @@
       goToLayer(2);
     }
 
-    async function saveUserToDb(user) {
-      if (!idb) await initIndexedDB();
-      return new Promise((resolve, reject) => {
-        const tx = idb.transaction(['users'], 'readwrite');
-        tx.objectStore('users').put(user);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error);
-      });
+    async function hashPin(phone, pin) {
+      const data = new TextEncoder().encode(`${phone}:${pin}:GAO_AN`);
+      const buf = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
-    async function deleteUserFromDb(phone) {
-      if (!idb) await initIndexedDB();
-      return new Promise((resolve, reject) => {
-        const tx = idb.transaction(['users'], 'readwrite');
-        tx.objectStore('users').delete(phone);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-        tx.onabort = () => reject(tx.error);
-      });
+    function mapUserRow(r) {
+      return { name: r.name, phone: r.phone, pinHash: r.pin_hash, group: r.group_name, id: r.staff_id, role: '檢驗人員' };
     }
+
+    function toUserRow(u) {
+      return { phone: u.phone, name: u.name, group_name: u.group, staff_id: u.id, pin_hash: u.pinHash };
+    }
+
+    async function loadUsersFromCloud() {
+      const { data, error } = await sb.from('users').select('*').order('created_at', { ascending: true });
+      if (error) throw error;
+      usersDb = data.map(mapUserRow);
+    }
+
+    async function insertUserToCloud(user) {
+      const { error } = await sb.from('users').insert(toUserRow(user));
+      if (error) throw error;
+    }
+
+    async function updateUserInCloud(user) {
+      const { error } = await sb.from('users').update(toUserRow(user)).eq('phone', user.phone);
+      if (error) throw error;
+    }
+
+    async function deleteUserFromCloud(phone) {
+      const { error } = await sb.from('users').delete().eq('phone', phone);
+      if (error) throw error;
+    }
+
+    // 以下兩個函式名稱保留，讓其他功能呼叫不變
+    async function saveUserToDb(user) { return updateUserInCloud(user); }
+    async function deleteUserFromDb(phone) { return deleteUserFromCloud(phone); }
 
     async function handleRegisterUser(e) {
+      e.preventDefault();
+      try {
+        requireCloud();
+        await handleRegisterUserCore(e);
+      } catch (err) {
+        console.error('註冊錯誤：', err);
+        alert('註冊失敗：' + (err && err.message ? err.message : err));
+      }
+    }
+
+    async function handleRegisterUserCore(e) {
       e.preventDefault();
       const name = document.getElementById('regName').value.trim();
       const phone = document.getElementById('regPhone').value.trim();
@@ -789,12 +818,12 @@
         return;
       }
 
-      const newUser = { name, phone, pin, group, id: idCode, role: '檢驗人員' };
+      const newUser = { name, phone, pinHash: await hashPin(phone, pin), group, id: idCode, role: '檢驗人員' };
       try {
-        await saveUserToDb(newUser);
+        await insertUserToCloud(newUser);
       } catch (err) {
         console.error(err);
-        alert('註冊失敗：無法寫入本機資料庫，請重新整理頁面後再試。');
+        alert('註冊失敗：無法連線雲端資料庫，或此手機號碼已被註冊。');
         return;
       }
       usersDb.push(newUser);
@@ -832,10 +861,13 @@
         return;
       }
 
-      user.pin = newPin;
-      if (idb) {
-        const tx = idb.transaction(['users'], 'readwrite');
-        tx.objectStore('users').put(user);
+      user.pinHash = await hashPin(phone, newPin);
+      try {
+        await saveUserToDb(user);
+      } catch (err) {
+        console.error(err);
+        alert('重設失敗：無法連線雲端資料庫。');
+        return;
       }
 
       alert('密碼重設成功！請使用新4位密碼進行登入。');
@@ -1726,7 +1758,7 @@
         alert('密碼必須剛好為4位數字！');
         return;
       }
-      user.pin = newPin.trim();
+      user.pinHash = await hashPin(user.phone, newPin.trim());
       try {
         await saveUserToDb(user);
         alert('密碼已重設。');
@@ -1764,6 +1796,12 @@
     // =========================================================================
     document.addEventListener('DOMContentLoaded', async () => {
       try {
+        try {
+          await loadUsersFromCloud();
+        } catch (err) {
+          console.error(err);
+          alert('無法連線到雲端資料庫：' + (err && err.message ? err.message : err));
+        }
         await initIndexedDB();
         const saved = await loadDataFromLocal();
         if (saved && saved.spaces) {
