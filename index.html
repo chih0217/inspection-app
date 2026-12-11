@@ -70,10 +70,10 @@
     <!-- 步驟進度條 -->
     <div class="bg-[#163863] border-t border-white/10 px-4 py-2">
       <div class="max-w-7xl mx-auto flex items-center justify-between text-xs">
-        <button onclick="goToLayer(1)" id="step1Tab" class="flex items-center gap-1.5 font-bold text-sky-300">
+        <div id="step1Tab" class="flex items-center gap-1.5 font-bold text-sky-300">
           <span class="w-5 h-5 rounded-full bg-sky-500 text-white flex items-center justify-center text-[11px]">1</span>
           <span>登入與核定</span>
-        </button>
+        </div>
         <div class="h-px bg-white/20 flex-1 mx-2"></div>
         <button onclick="goToLayer(2)" id="step2Tab" class="flex items-center gap-1.5 text-slate-300">
           <span class="w-5 h-5 rounded-full bg-white/20 text-white flex items-center justify-center text-[11px]">2</span>
@@ -177,6 +177,46 @@
           <button type="button" onclick="showLoginCard()" class="text-xs text-slate-500 hover:text-[#0f294a] underline">返回登入</button>
         </div>
       </form>
+    </div>
+  </main>
+
+  <!-- ==================== 首頁：新案建立 / 舊案查詢 ==================== -->
+  <main id="layerHome" class="hidden flex-1 max-w-xl w-full mx-auto p-4 md:py-10">
+    <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6 md:p-8">
+      <div class="flex gap-2 mb-6 bg-slate-100 p-1 rounded-xl">
+        <button id="tabNew" type="button" onclick="switchHomeTab('new')" class="flex-1 py-2.5 rounded-lg font-bold text-sm transition bg-white shadow text-[#0f294a]">新案建立</button>
+        <button id="tabOld" type="button" onclick="switchHomeTab('old')" class="flex-1 py-2.5 rounded-lg font-bold text-sm transition text-slate-500">舊案查詢</button>
+      </div>
+
+      <div id="panelNew">
+        <form onsubmit="startNewCase(event)" class="space-y-4">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">屋主姓名 <span class="text-red-500">*</span></label>
+            <input type="text" id="newOwnerName" required placeholder="例如：王小明" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">屋主電話 <span class="text-red-500">*</span></label>
+            <input type="tel" id="newOwnerPhone" required placeholder="例如：0912345678" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+          </div>
+          <button type="submit" class="w-full bg-[#0f294a] hover:bg-[#1a3f6e] text-white font-bold py-3 rounded-xl shadow-md transition">開始建立新案</button>
+        </form>
+      </div>
+
+      <div id="panelOld" class="hidden">
+        <form onsubmit="searchOldCases(event)" class="space-y-4">
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">屋主姓名</label>
+            <input type="text" id="oldOwnerName" placeholder="輸入屋主姓名" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+          </div>
+          <div>
+            <label class="block text-sm font-bold text-slate-700 mb-1">屋主電話</label>
+            <input type="tel" id="oldOwnerPhone" placeholder="輸入屋主電話" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-sky-500 outline-none" />
+          </div>
+          <p class="text-xs text-slate-500">姓名與電話至少填一項，兩項都填會同時符合才顯示。</p>
+          <button type="submit" class="w-full bg-[#0f294a] hover:bg-[#1a3f6e] text-white font-bold py-3 rounded-xl shadow-md transition">查詢舊案</button>
+        </form>
+        <div id="oldResults" class="mt-5 space-y-2"></div>
+      </div>
     </div>
   </main>
 
@@ -325,7 +365,7 @@
         </div>
 
         <div class="flex justify-between pt-2">
-          <button type="button" onclick="goToLayer(1)" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50">
+          <button type="button" onclick="goToLayer(0)" class="px-5 py-2.5 rounded-xl border border-slate-300 text-slate-600 font-semibold hover:bg-slate-50">
             上一步
           </button>
           <button type="submit" class="bg-[#0f294a] hover:bg-[#1a3f6e] text-white font-bold px-8 py-2.5 rounded-xl shadow-md transition flex items-center gap-2">
@@ -358,6 +398,7 @@
         所有勾選與照片皆已自動儲存於本機離線資料庫，連線時自動同步雲端。
       </div>
       <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+        <button onclick="completeCase()" class="flex-1 sm:flex-initial bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow"><i data-lucide="check-check" class="w-4 h-4"></i><span>簽名完案儲存</span></button>
         <button onclick="openReportModal('owner')" class="flex-1 sm:flex-initial bg-[#0f294a] hover:bg-[#1a3f6e] text-white font-bold px-4 py-2.5 rounded-xl text-sm flex items-center justify-center gap-2 shadow">
           <i data-lucide="file-text" class="w-4 h-4"></i>
           <span>生成屋主完整報告</span>
@@ -770,8 +811,7 @@
       document.getElementById('btnLogout').classList.remove('hidden');
       document.getElementById('btnUsers').classList.remove('hidden');
       document.getElementById('btnCases').classList.remove('hidden');
-      generateAutoReportNo();
-      goToLayer(2);
+      goToLayer(0);
     }
 
     async function hashPin(phone, pin) {
@@ -860,9 +900,8 @@
       document.getElementById('btnLogout').classList.remove('hidden');
       document.getElementById('btnUsers').classList.remove('hidden');
       document.getElementById('btnCases').classList.remove('hidden');
-      generateAutoReportNo();
       showLoginCard();
-      goToLayer(2);
+      goToLayer(0);
     }
 
     function showResetModal() {
@@ -954,8 +993,8 @@
       cloudSaveTimer = setTimeout(saveCaseToCloud, 1500);
     }
 
-    async function saveCaseToCloud() {
-      if (!appState.property.reportNo || appState.spaces.length === 0 || !appState.currentUser) return;
+    async function saveCaseToCloud(notify = false) {
+      if (!appState.property.reportNo || appState.spaces.length === 0 || !appState.currentUser) return false;
       try {
         requireCloud();
         if (!appState.property.cloudSaved) {
@@ -974,8 +1013,11 @@
           const { error } = await sb.from('inspections').update(buildCaseRow()).eq('report_no', appState.property.reportNo);
           if (error) throw error;
         }
+        return true;
       } catch (err) {
         console.error('案件雲端同步失敗：', err);
+        if (notify) alert('雲端同步失敗：' + err.message);
+        return false;
       }
     }
 
@@ -1094,7 +1136,111 @@
       }
     }
 
+    // ---------- 首頁：新案建立 / 舊案查詢 ----------
+    function blankProperty() {
+      return {
+        reportNo: '', projectName: '', unitFloor: '', ownerName: '', ownerPhone: '',
+        builderName: '', siteStaff: '', inspectDate: new Date().toISOString().slice(0, 10),
+        inspectStage: '', grossArea: '', netArea: '',
+        roomCount: 2, hallCount: 1, bathCount: 1, hasKitchen: 1,
+        hasFrontBalcony: true, hasBackBalcony: true, hasStudyRoom: false
+      };
+    }
+
+    function switchHomeTab(tab) {
+      const isNew = tab === 'new';
+      document.getElementById('panelNew').classList.toggle('hidden', !isNew);
+      document.getElementById('panelOld').classList.toggle('hidden', isNew);
+      const on = 'bg-white shadow text-[#0f294a]';
+      const off = 'text-slate-500';
+      document.getElementById('tabNew').className = `flex-1 py-2.5 rounded-lg font-bold text-sm transition ${isNew ? on : off}`;
+      document.getElementById('tabOld').className = `flex-1 py-2.5 rounded-lg font-bold text-sm transition ${!isNew ? on : off}`;
+    }
+
+    async function startNewCase(e) {
+      e.preventDefault();
+      const name = document.getElementById('newOwnerName').value.trim();
+      const phone = document.getElementById('newOwnerPhone').value.trim();
+      appState.property = { ...blankProperty(), ownerName: name, ownerPhone: phone };
+      appState.spaces = [];
+      appState.signatures = { owner: '', builder: '', inspector: '' };
+      document.getElementById('propertyForm').reset();
+      await generateAutoReportNo();
+      document.getElementById('ownerName').value = name;
+      document.getElementById('ownerPhone').value = phone;
+      goToLayer(2);
+    }
+
+    async function searchOldCases(e) {
+      e.preventDefault();
+      const name = document.getElementById('oldOwnerName').value.trim().replace(/[,()%*]/g, '');
+      const phone = document.getElementById('oldOwnerPhone').value.trim().replace(/[,()%*]/g, '');
+      const box = document.getElementById('oldResults');
+      if (!name && !phone) {
+        alert('請至少輸入屋主姓名或電話');
+        return;
+      }
+      box.innerHTML = '<p class="text-sm text-slate-400 text-center py-4">查詢中…</p>';
+      try {
+        requireCloud();
+        let q = sb.from('inspections')
+          .select('report_no, project_name, unit_floor, owner_name, owner_phone, inspect_date')
+          .order('report_no', { ascending: false });
+        if (name) q = q.ilike('owner_name', `%${name}%`);
+        if (phone) q = q.ilike('owner_phone', `%${phone}%`);
+        const { data, error } = await q;
+        if (error) throw error;
+        if (data.length === 0) {
+          box.innerHTML = '<p class="text-sm text-slate-500 text-center py-4">查無符合的舊案</p>';
+          return;
+        }
+        box.innerHTML = data.map(r => `
+          <div class="border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-3">
+            <div class="text-sm min-w-0">
+              <div class="font-mono font-bold">${r.report_no}</div>
+              <div>${r.owner_name || '-'} ｜ <span class="font-mono">${r.owner_phone || '-'}</span></div>
+              <div class="text-xs text-slate-500">${r.project_name || '-'} ${r.unit_floor || ''} ｜ 檢驗日期 ${r.inspect_date || '-'}</div>
+            </div>
+            <button onclick="openCaseByNo('${r.report_no}')" class="bg-[#0f294a] text-white text-xs font-bold px-3 py-2 rounded-lg shrink-0">調取</button>
+          </div>`).join('');
+      } catch (err) {
+        box.innerHTML = `<p class="text-sm text-red-600">查詢失敗：${err.message}</p>`;
+      }
+    }
+
+    // ---------- 簽名完案 & 報告簽名欄 ----------
+    async function completeCase() {
+      const s = appState.signatures || {};
+      if (!s.owner || !s.inspector) {
+        alert('請先完成「委託屋主」與「主要核定人員 / 檢驗師」的簽名，並按各自的「儲存簽名」後，才能完案儲存。');
+        return;
+      }
+      appState.completed = true;
+      appState.completedAt = new Date().toISOString();
+      await saveStateToLocal();
+      clearTimeout(cloudSaveTimer);
+      const ok = await saveCaseToCloud(true);
+      if (ok) alert(`已完案儲存：${appState.property.reportNo}\n現在可以按「屋主版 / 營造廠版」產生 PDF 報告。`);
+    }
+
+    function sigGrid() {
+      const s = appState.signatures || {};
+      const cell = (key, label) => `
+        <div class="text-center text-xs">
+          <div class="h-16 flex items-end justify-center border-b border-slate-600 pb-1">
+            ${s[key] ? `<img src="${s[key]}" class="max-h-16 max-w-full object-contain" />` : ''}
+          </div>
+          <div class="pt-1">${label}</div>
+        </div>`;
+      return `<div class="grid grid-cols-3 gap-4 mt-6">
+        ${cell('owner', '委託屋主簽名')}
+        ${cell('builder', '建設公司 / 工地主任簽名')}
+        ${cell('inspector', '主要核定人員 / 檢驗師簽名')}
+      </div>`;
+    }
+
     function goToLayer(layerNum) {
+      if (layerNum === 1 && appState.currentUser) layerNum = 0;
       if (layerNum >= 2 && !appState.currentUser) {
         alert('請先登入系統！');
         return;
@@ -1108,6 +1254,7 @@
       document.getElementById('layer1').classList.toggle('hidden', layerNum !== 1);
       document.getElementById('layer2').classList.toggle('hidden', layerNum !== 2);
       document.getElementById('layer3').classList.toggle('hidden', layerNum !== 3);
+      document.getElementById('layerHome').classList.toggle('hidden', layerNum !== 0);
 
       [1, 2, 3].forEach(n => {
         const tab = document.getElementById(`step${n}Tab`);
@@ -1849,11 +1996,7 @@
           <p class="text-xs">缺失總計 ${allDefects.length} 項，已複驗核銷 ${resolvedCount} 項，待營造改善 ${allDefects.length - resolvedCount} 項。</p>
 
           <h2 class="font-extrabold text-[#0f294a] mt-6 mb-2">四、現場會勘結論與三方簽認</h2>
-          <div class="grid grid-cols-3 gap-4 mt-8 text-xs text-center">
-            <div class="border-t border-slate-600 pt-1">委託屋主簽名</div>
-            <div class="border-t border-slate-600 pt-1">建設公司 / 工地主任簽名</div>
-            <div class="border-t border-slate-600 pt-1">主要核定人員 / 檢驗師簽名</div>
-          </div>
+          ${sigGrid()}
         </div>`;
     }
 
@@ -1890,6 +2033,7 @@
             </thead>
             <tbody>${rows}</tbody>
           </table>`}
+          ${sigGrid()}
         </div>`;
   }
 
