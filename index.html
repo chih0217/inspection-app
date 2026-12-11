@@ -1553,10 +1553,93 @@
     }
 
     // ---------- 缺失細項：處數、位置/狀況/建議選單、每處存證照片、超過5處用全景 ----------
-    const POS_OPTIONS = ['牆面', '天花板', '地坪', '門框', '窗框', '窗台', '轉角', '踢腳板', '開關插座', '管線/孔洞', '櫃體/家具', '其他'];
-    const COND_OPTIONS = ['空心/空鼓', '裂縫', '滲漏水/水漬', '油漆瑕疵（刷痕、波浪、髒污）', '刮傷/破損', '不平整/水平不良', '密合不良/縫隙', '五金作動不良', '功能異常', '其他'];
-    const SUG_OPTIONS = ['局部修補後重新油漆', '打除重做', '重新填縫/打矽利康', '重新施作防水', '更換零件', '調整五金/門窗', '清潔', '重新檢測複驗', '其他'];
     const PANORAMA_THRESHOLD = 5;
+
+    // ---------- 依檢驗項目類別的選單（位置 / 狀況 / 修繕建議） ----------
+    const CATS = {
+      door:     { pos: ['門扇', '門框', '門鎖/門把', '鉸鍊', '門弓器', '門檻', '膠條', '玻璃', '防火標章'],
+                  cond: ['刮傷/破損', '油漆瑕疵', '門扇變形/不平整', '密合不良/縫隙', '五金作動不良', '門檻積水/滲水', '其他'] },
+      window:   { pos: ['窗框', '窗扇', '玻璃', '紗窗', '窗台', '排水孔', '框邊收邊', '淋浴拉門'],
+                  cond: ['滲水/水痕', '密合不良/縫隙', '刮傷/破損', '五金作動不良', '框體不水平', '玻璃厚度不足', '其他'] },
+      tile:     { pos: ['地磚', '壁磚', '踢腳板', '填縫', '門檻收邊', '排水區'],
+                  cond: ['空心/空鼓', '裂磚/龜裂', '刮傷/缺損', '填縫不良', '不平整/高低差', '積水/坡度不足', '其他'] },
+      plaster:  { pos: ['牆面', '轉角', '天花板', '梁柱', '踢腳板', '地坪', '矽利康/收邊'],
+                  cond: ['空心/空鼓', '裂縫', '油漆瑕疵', '色差', '不平整/垂直不良', '滲漏水/水漬', '其他'] },
+      wood:     { pos: ['櫃體', '門片', '抽屜', '天花板', '收邊線條', '五金'],
+                  cond: ['變形/不平整', '鬆動', '五金作動不良', '刮傷/破損', '油漆瑕疵', '縫隙', '其他'] },
+      elec:     { pos: ['插座', '開關', '配電箱', '燈具', '對講機', '偵測器', '弱電孔', '迴路'],
+                  cond: ['功能異常', '無電/電壓異常', '極性相位錯誤', '跳脫不正常', '訊號不良', '接線鬆脫', '其他'] },
+      plumb:    { pos: ['排水管', '給水管', '水龍頭', '落水頭', '馬桶', '面盆', '浴缸/花灑', '管口/套管', '冷氣排水'],
+                  cond: ['滲漏水', '排水不順', '積水/坡度不足', '水壓不足', '管口未封閉', '作動異常', '固定不穩', '其他'] },
+      metal:    { pos: ['欄杆', '曬衣架', '燈具', '固定件'],
+                  cond: ['鬆動', '生鏽/刮傷', '升降異常', '功能異常', '其他'] },
+      contract: { pos: ['品牌型號', '尺寸', '圖面標示', '車位'],
+                  cond: ['與合約不符', '尺寸不足', '標示不清', '其他'] }
+    };
+
+    const ITEM_CAT = {
+      '0-1': 'contract', '0-2': 'contract', '0-3': 'contract', '0-4': 'elec', '0-5': 'elec', '0-6': 'elec', '0-7': 'plumb', '0-8': 'plumb',
+      '1-1': 'door', '1-2': 'elec', '1-3': 'window', '1-4': 'window', '1-5': 'plaster', '1-6': 'plaster', '1-7': 'tile', '1-8': 'elec',
+      '2-1': 'door', '2-2': 'window', '2-3': 'window', '2-4': 'plumb', '2-5': 'plaster', '2-6': 'plaster', '2-7': 'tile', '2-8': 'elec',
+      '3-1': 'window', '3-2': 'elec', '3-3': 'elec', '3-4': 'wood', '3-5': 'plumb', '3-6': 'plaster', '3-7': 'tile', '3-8': 'elec',
+      '4-1': 'plumb', '4-2': 'window', '4-3': 'tile', '4-4': 'tile', '4-5': 'window', '4-6': 'tile', '4-7': 'plumb', '4-8': 'plumb',
+      '5-1': 'plumb', '5-2': 'tile', '5-3': 'door', '5-4': 'window', '5-5': 'plumb', '5-6': 'plumb', '5-7': 'metal', '5-8': 'tile'
+    };
+
+    // 修繕建議依「狀況」決定，例如：空心 → 灌注 / 重新鋪貼；刮傷 → 修補噴漆
+    const COND_SUG = {
+      '空心/空鼓': ['灌注', '重新鋪貼'],
+      '刮傷/破損': ['修補噴漆'],
+      '刮傷/缺損': ['修補噴漆'],
+      '油漆瑕疵': ['修補噴漆'],
+      '色差': ['修補噴漆'],
+      '裂縫': ['修補後重新油漆', '打除重做'],
+      '裂磚/龜裂': ['局部換磚', '打除重做'],
+      '滲水/水痕': ['重新打矽利康', '重新施作防水'],
+      '滲漏水/水漬': ['重新施作防水', '找漏修補後複驗'],
+      '滲漏水': ['重新施作防水', '找漏修補後複驗'],
+      '門檻積水/滲水': ['重新施作防水', '重新填縫'],
+      '密合不良/縫隙': ['重新打矽利康', '調整五金/門扇'],
+      '縫隙': ['重新打矽利康'],
+      '填縫不良': ['重新填縫'],
+      '五金作動不良': ['調整五金', '更換五金'],
+      '作動異常': ['調整五金', '更換零件'],
+      '功能異常': ['更換零件', '重新接線/調整'],
+      '排水不順': ['清通排水', '重新施作坡度'],
+      '積水/坡度不足': ['重新施作坡度'],
+      '不平整/高低差': ['打除重做', '局部修平'],
+      '不平整/垂直不良': ['局部修平'],
+      '門扇變形/不平整': ['調整門扇/鉸鍊'],
+      '變形/不平整': ['更換零件', '重新施作'],
+      '鬆動': ['重新固定', '鎖固補強'],
+      '固定不穩': ['重新固定'],
+      '生鏽/刮傷': ['除鏽補漆'],
+      '管口未封閉': ['封閉管口'],
+      '無電/電壓異常': ['重新配線'],
+      '極性相位錯誤': ['重新接線'],
+      '接線鬆脫': ['重新接線'],
+      '跳脫不正常': ['更換漏電斷路器'],
+      '訊號不良': ['重新配線', '調整校正'],
+      '與合約不符': ['更換為合約規格'],
+      '尺寸不足': ['協調補正'],
+      '標示不清': ['修正圖說/標示'],
+      '框體不水平': ['重新調整水平'],
+      '玻璃厚度不足': ['更換玻璃']
+    };
+    const DEFAULT_SUG = ['更換零件', '重新施作', '調整校正', '清潔', '重新檢測複驗', '其他'];
+
+    function catOf(item) { return ITEM_CAT[item.id] || 'plaster'; }
+    function sugOptions(cond) {
+      return COND_SUG[cond] ? [...COND_SUG[cond], '其他'] : DEFAULT_SUG;
+    }
+    function setLocCond(spaceIdx, itemIdx, locIdx, val) {
+      const l = appState.spaces[spaceIdx].items[itemIdx].locations[locIdx];
+      l.cond = val;
+      if (l.sug && !sugOptions(val).includes(l.sug)) l.sug = '';
+      saveStateToLocal();
+      renderLayer3();
+    }
+
 
     function emptyLoc() {
       return { pos: '', posNote: '', cond: '', condNote: '', sug: '', sugNote: '', photoBefore: '', photoAfter: '' };
@@ -1685,6 +1768,9 @@
         const isFail = item.status === 'fail';
         if (isFail) ensureDefectModel(item);
         const panoramic = isFail && item.defectCount > PANORAMA_THRESHOLD;
+        const cat = catOf(item);
+        const posOpts = CATS[cat].pos;
+        const condOpts = CATS[cat].cond;
         const photoCount = isFail ? item.locations.filter(l => l.photoBefore).length : 0;
 
         const locCards = isFail ? item.locations.map((l, locIdx) => {
@@ -1700,21 +1786,21 @@
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <div>
                   <label class="block text-[11px] font-bold text-slate-600 mb-0.5">具體位置</label>
-                  ${selectHtml(POS_OPTIONS, l.pos, `updateLocField(${L}, 'pos', this.value)`)}
+                  ${selectHtml(posOpts, l.pos, `updateLocField(${L}, 'pos', this.value)`)}
                   <input type="text" value="${escAttr(l.posNote)}" placeholder="補充（例：右下角、距地30cm）"
                     onchange="updateLocField(${L}, 'posNote', this.value)"
                     class="mt-1 w-full text-xs px-2 py-1 rounded border border-slate-300 outline-none" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold text-slate-600 mb-0.5">狀況描述</label>
-                  ${selectHtml(COND_OPTIONS, l.cond, `updateLocField(${L}, 'cond', this.value)`)}
+                  ${selectHtml(condOpts, l.cond, `setLocCond(${L}, this.value)`)}
                   <input type="text" value="${escAttr(l.condNote)}" placeholder="補充狀況說明"
                     onchange="updateLocField(${L}, 'condNote', this.value)"
                     class="mt-1 w-full text-xs px-2 py-1 rounded border border-slate-300 outline-none" />
                 </div>
                 <div>
                   <label class="block text-[11px] font-bold text-slate-600 mb-0.5">修繕建議</label>
-                  ${selectHtml(SUG_OPTIONS, l.sug, `updateLocField(${L}, 'sug', this.value)`)}
+                  ${selectHtml(sugOptions(l.cond), l.sug, `updateLocField(${L}, 'sug', this.value)`)}
                   <input type="text" value="${escAttr(l.sugNote)}" placeholder="補充建議內容"
                     onchange="updateLocField(${L}, 'sugNote', this.value)"
                     class="mt-1 w-full text-xs px-2 py-1 rounded border border-slate-300 outline-none" />
@@ -2123,45 +2209,71 @@
       document.getElementById('reportModal').classList.add('hidden');
     }
 
+    // 報告共用：照片對應表（依空間、項目、處）
+    function buildDefectPhotoTable(allDefects) {
+      if (allDefects.length === 0) {
+        return '<p class="text-center text-slate-500 py-6">目前無任何缺失紀錄。</p>';
+      }
+      const rows = allDefects.map(d => `
+        <tr class="break-inside-avoid">
+          <td class="border border-slate-400 px-2 py-1.5 font-mono font-bold text-center align-top">${d.defCode}</td>
+          <td class="border border-slate-400 px-2 py-1.5 align-top">${d.spaceName}<br/><span class="text-[11px] text-slate-500">${d.location || ''}</span></td>
+          <td class="border border-slate-400 px-2 py-1.5 align-top">${d.itemName}<br/><span class="text-[11px] text-slate-500">${d.note || ''}</span></td>
+          <td class="border border-slate-400 px-2 py-1.5 text-center align-top">${d.trade || ''}</td>
+          <td class="border border-slate-400 px-2 py-1.5 text-center align-top">${d.photoBefore ? `<img src="${d.photoBefore}" class="w-28 h-20 object-cover mx-auto rounded" />` : '—'}</td>
+          <td class="border border-slate-400 px-2 py-1.5 text-center align-top">${d.photoAfter ? `<img src="${d.photoAfter}" class="w-28 h-20 object-cover mx-auto rounded" />` : '<span class="text-amber-700 font-bold">待改善</span>'}</td>
+        </tr>`).join('');
+      return `
+        <table class="w-full text-xs">
+          <thead>
+            <tr class="bg-slate-100">
+              <th class="border border-slate-400 px-2 py-1.5 w-16">編號</th>
+              <th class="border border-slate-400 px-2 py-1.5">空間 / 位置</th>
+              <th class="border border-slate-400 px-2 py-1.5">缺失項目與說明</th>
+              <th class="border border-slate-400 px-2 py-1.5 w-20">工種</th>
+              <th class="border border-slate-400 px-2 py-1.5 w-32">現況照片</th>
+              <th class="border border-slate-400 px-2 py-1.5 w-32">改善後照片</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>`;
+    }
+
+    // 屋主版：條列式缺失（依空間、項目、處）
+    function ownerListHtml() {
+      const html = appState.spaces.map(sp => {
+        const failItems = sp.items.filter(i => i.status === 'fail');
+        if (failItems.length === 0) return '';
+        const total = failItems.reduce((a, it) => a + (it.defectCount || 1), 0);
+        const blocks = failItems.map(it => {
+          ensureDefectModel(it);
+          const lines = it.defectCount > PANORAMA_THRESHOLD
+            ? [`全景（共 ${it.defectCount} 處）`].concat(it.locations.map((l, i) => `第 ${i + 1} 處：${locText(l)}｜${condText(l)}｜建議：${sugText(l)}`))
+            : it.locations.map((l, i) => `第 ${i + 1} 處：${locText(l)}｜${condText(l)}｜建議：${sugText(l)}`);
+          return `
+            <li class="mb-2">
+              <div class="font-bold">${it.name}<span class="text-xs font-normal text-slate-500">（${it.trade || ''}）</span></div>
+              <ul class="list-disc ml-6 text-xs text-slate-700 mt-0.5">${lines.map(x => `<li>${x}</li>`).join('')}</ul>
+            </li>`;
+        }).join('');
+        return `
+          <div class="mt-4 break-inside-avoid">
+            <h3 class="font-extrabold text-[#0f294a]">【${sp.code || ''}】${sp.name}<span class="ml-2 text-xs text-red-600">缺失 ${total} 處</span></h3>
+            <ul class="list-disc ml-6 mt-1 text-sm">${blocks}</ul>
+          </div>`;
+      }).join('');
+      return html || '<p class="text-sm text-slate-500">本戶無缺失紀錄。</p>';
+    }
+
     function buildOwnerReportHTML(p, allDefects) {
       const summaryRows = appState.spaces.map(sp => {
         const failCount = sp.items.filter(i => i.status === 'fail').reduce((a, it) => a + (it.defectCount || 1), 0);
         return `
           <tr>
             <td class="border border-slate-400 px-3 py-1.5 font-bold">${sp.name}</td>
-            <td class="border border-slate-400 px-3 py-1.5 text-center">
-              ${failCount === 0 ? '☑全數合格 □有缺失' : '□全數合格 ☑有缺失'}
-            </td>
-            <td class="border border-slate-400 px-3 py-1.5 text-center font-bold ${failCount > 0 ? 'text-red-600' : ''}">
-              ${failCount} 件
-            </td>
-          </tr>
-        `;
-      }).join('');
-
-      const spacesDetailHtml = appState.spaces.map(sp => {
-        const metricsText = sp.metricsDef.map(m => `${m.label}：${sp.metricValues[m.key] || '____'}`).join(' ｜ ');
-        const rows = sp.items.map(it => {
-          const result = it.status === 'fail'
-            ? '<span class="text-red-600 font-bold">缺失</span>'
-            : (it.status === 'pass' ? '合格' : '未檢');
-          return `
-            <tr class="break-inside-avoid">
-              <td class="border border-slate-400 px-2 py-1 font-bold align-top">${it.name}</td>
-              <td class="border border-slate-400 px-2 py-1 align-top">${it.desc || ''}</td>
-              <td class="border border-slate-400 px-2 py-1 text-center align-top w-20">${result}</td>
-            </tr>
-            ${it.status === 'fail' ? `<tr><td colspan="3" class="border border-slate-400 px-2 py-2">${ownerDefectRows(it)}</td></tr>` : ''}`;
-        }).join('');
-        return `
-          <section class="mt-4">
-            <h3 class="font-extrabold text-[#0f294a]">【${sp.code || ''}】${sp.name}</h3>
-            <p class="text-xs text-slate-600 mt-1">${metricsText}</p>
-            <table class="w-full mt-2 text-xs">
-              <thead><tr class="bg-slate-100"><th class="border border-slate-400 px-2 py-1 text-left">檢驗項目</th><th class="border border-slate-400 px-2 py-1 text-left">檢驗重點</th><th class="border border-slate-400 px-2 py-1 text-center w-20">判定</th></tr></thead>
-              <tbody>${rows}</tbody>
-            </table>
-          </section>`;
+            <td class="border border-slate-400 px-3 py-1.5 text-center">${failCount === 0 ? '☑全數合格 □有缺失' : '□全數合格 ☑有缺失'}</td>
+            <td class="border border-slate-400 px-3 py-1.5 text-center font-bold ${failCount > 0 ? 'text-red-600' : ''}">${failCount} 處</td>
+          </tr>`;
       }).join('');
       const resolvedCount = allDefects.filter(d => d.resolved).length;
       return `
@@ -2182,61 +2294,38 @@
 
           <h2 class="font-extrabold text-[#0f294a] mb-2">一、各空間檢驗結果彙總</h2>
           <table class="w-full text-xs">
-            <thead><tr class="bg-slate-100"><th class="border border-slate-400 px-3 py-1.5 text-left">空間</th><th class="border border-slate-400 px-3 py-1.5 text-center">判定</th><th class="border border-slate-400 px-3 py-1.5 text-center">缺失件數</th></tr></thead>
+            <thead><tr class="bg-slate-100"><th class="border border-slate-400 px-3 py-1.5 text-left">空間</th><th class="border border-slate-400 px-3 py-1.5 text-center">判定</th><th class="border border-slate-400 px-3 py-1.5 text-center">缺失處數</th></tr></thead>
             <tbody>${summaryRows}</tbody>
           </table>
 
-          <h2 class="font-extrabold text-[#0f294a] mt-6 mb-1">二、各空間檢驗明細</h2>
-          ${spacesDetailHtml}
+          <h2 class="font-extrabold text-[#0f294a] mt-6 mb-1">二、缺失條列</h2>
+          ${ownerListHtml()}
 
           <h2 class="font-extrabold text-[#0f294a] mt-6 mb-2">三、全戶缺失統計</h2>
-          <p class="text-xs">缺失總計 ${allDefects.length} 項，已複驗核銷 ${resolvedCount} 項，待營造改善 ${allDefects.length - resolvedCount} 項。</p>
+          <p class="text-xs">缺失總計 ${allDefects.length} 處，已複驗核銷 ${resolvedCount} 處，待營造改善 ${allDefects.length - resolvedCount} 處。</p>
 
           <h2 class="font-extrabold text-[#0f294a] mt-6 mb-2">四、現場會勘結論與三方簽認</h2>
           ${sigGrid()}
+
+          <h2 class="font-extrabold text-[#0f294a] mt-8 mb-2">五、照片對應（依空間、項目）</h2>
+          ${buildDefectPhotoTable(allDefects)}
         </div>`;
     }
 
     function buildBuilderReportHTML(p, allDefects) {
       const pendingCount = allDefects.filter(d => !d.resolved).length;
-      const rows = allDefects.map(d => `
-        <tr class="break-inside-avoid">
-          <td class="border border-slate-400 px-2 py-1.5 font-mono font-bold text-center">${d.defCode}</td>
-          <td class="border border-slate-400 px-2 py-1.5">${d.spaceName}<br/><span class="text-[11px] text-slate-500">${d.location || ''}</span></td>
-          <td class="border border-slate-400 px-2 py-1.5">${d.itemName}<br/><span class="text-[11px] text-slate-500">${d.note || ''}</span></td>
-          <td class="border border-slate-400 px-2 py-1.5 text-center">${d.trade || ''}</td>
-          <td class="border border-slate-400 px-2 py-1.5 text-center">${d.photoBefore ? `<img src="${d.photoBefore}" class="w-28 h-20 object-cover mx-auto rounded" />` : '—'}</td>
-          <td class="border border-slate-400 px-2 py-1.5 text-center">${d.photoAfter ? `<img src="${d.photoAfter}" class="w-28 h-20 object-cover mx-auto rounded" />` : '<span class="text-amber-700 font-bold">待改善</span>'}</td>
-        </tr>`).join('');
-
       return `
         <div class="text-sm text-slate-900">
           <div class="text-center border-b-2 border-[#0f294a] pb-3 mb-4">
             <h1 class="text-xl font-black text-[#0f294a]">驗屋缺失改善清單與照片（營造廠專用）</h1>
             <p class="text-xs text-slate-500 mt-1">建案：${p.projectName || '-'} ｜ 戶別：${p.unitFloor || '-'} ｜ 報告編號：${p.reportNo || '-'}</p>
           </div>
-          <p class="text-xs mb-3">缺失總計 <b>${allDefects.length}</b> 項，待改善 <b class="text-amber-700">${pendingCount}</b> 項，請依編號逐項改善後回報複驗。</p>
-          ${allDefects.length === 0 ? '<p class="text-center text-slate-500 py-8">目前無任何缺失紀錄。</p>' : `
-          <table class="w-full text-xs">
-            <thead>
-              <tr class="bg-slate-100">
-                <th class="border border-slate-400 px-2 py-1.5 w-16">編號</th>
-                <th class="border border-slate-400 px-2 py-1.5">空間 / 位置</th>
-                <th class="border border-slate-400 px-2 py-1.5">缺失項目與說明</th>
-                <th class="border border-slate-400 px-2 py-1.5 w-20">工種</th>
-                <th class="border border-slate-400 px-2 py-1.5 w-32">現況照片</th>
-                <th class="border border-slate-400 px-2 py-1.5 w-32">改善後照片</th>
-              </tr>
-            </thead>
-            <tbody>${rows}</tbody>
-          </table>`}
+          <p class="text-xs mb-3">缺失總計 <b>${allDefects.length}</b> 處，待改善 <b class="text-amber-700">${pendingCount}</b> 處，請依編號逐項改善後回報複驗。</p>
+          ${buildDefectPhotoTable(allDefects)}
           ${sigGrid()}
         </div>`;
-  }
+    }
 
-    // =========================================================================
-    // 5. 人員管理（列表、重設密碼、刪除）
-    // =========================================================================
     function openUserManager() {
       renderUserManager();
       document.getElementById('userModal').classList.remove('hidden');
