@@ -1467,24 +1467,33 @@
     function getAllDefects() {
       const defects = [];
       let counter = 1;
+      const nextCode = () => `DEF-${String(counter++).padStart(3, '0')}`;
       appState.spaces.forEach((space, sIdx) => {
         space.items.forEach((item, iIdx) => {
-          if (item.status === 'fail') {
-            const defCode = `DEF-${String(counter).padStart(3, '0')}`;
-            counter++;
+          if (item.status !== 'fail') return;
+          ensureDefectModel(item);
+          const base = { spaceIdx: sIdx, itemIdx: iIdx, spaceName: space.name, itemId: item.id, itemName: item.name, trade: item.trade };
+          if (item.defectCount > PANORAMA_THRESHOLD) {
             defects.push({
-              defCode,
-              spaceIdx: sIdx,
-              itemIdx: iIdx,
-              spaceName: space.name,
-              itemId: item.id,
-              itemName: item.name,
-              trade: item.trade,
-              location: item.location || space.name,
-              note: item.note || item.desc,
-              photoBefore: item.photoBefore,
-              photoAfter: item.photoAfter,
-              resolved: !!item.photoAfter
+              ...base,
+              defCode: nextCode(),
+              location: `全景（共 ${item.defectCount} 處）`,
+              note: item.locations.map((l, i) => `${i + 1}.${locText(l)}｜${condText(l)}｜建議：${sugText(l)}`).join('；'),
+              photoBefore: item.panoramic.photoBefore,
+              photoAfter: item.panoramic.photoAfter,
+              resolved: !!item.panoramic.photoAfter
+            });
+          } else {
+            item.locations.forEach((l, i) => {
+              defects.push({
+                ...base,
+                defCode: nextCode(),
+                location: `${locText(l)}（第 ${i + 1} 處）`,
+                note: `${condText(l)}｜建議：${sugText(l)}`,
+                photoBefore: l.photoBefore,
+                photoAfter: l.photoAfter,
+                resolved: !!l.photoAfter
+              });
             });
           }
         });
@@ -1497,7 +1506,7 @@
       const allDefects = getAllDefects();
 
       let tabsHtml = appState.spaces.map(sp => {
-        const failCount = sp.items.filter(i => i.status === 'fail').length;
+        const failCount = sp.items.filter(i => i.status === 'fail').reduce((a, it) => a + (it.defectCount || 1), 0);
         const isActive = appState.activeSpaceId === sp.id;
         return `
           <button onclick="switchSpaceTab('${sp.id}')"
@@ -1543,6 +1552,115 @@
       renderLayer3();
     }
 
+    // ---------- 缺失細項：處數、位置/狀況/建議選單、每處存證照片、超過5處用全景 ----------
+    const POS_OPTIONS = ['牆面', '天花板', '地坪', '門框', '窗框', '窗台', '轉角', '踢腳板', '開關插座', '管線/孔洞', '櫃體/家具', '其他'];
+    const COND_OPTIONS = ['空心/空鼓', '裂縫', '滲漏水/水漬', '油漆瑕疵（刷痕、波浪、髒污）', '刮傷/破損', '不平整/水平不良', '密合不良/縫隙', '五金作動不良', '功能異常', '其他'];
+    const SUG_OPTIONS = ['局部修補後重新油漆', '打除重做', '重新填縫/打矽利康', '重新施作防水', '更換零件', '調整五金/門窗', '清潔', '重新檢測複驗', '其他'];
+    const PANORAMA_THRESHOLD = 5;
+
+    function emptyLoc() {
+      return { pos: '', posNote: '', cond: '', condNote: '', sug: '', sugNote: '', photoBefore: '', photoAfter: '' };
+    }
+
+    function escAttr(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+    }
+
+    function joinSel(sel, note) {
+      if (sel && sel !== '其他') return note ? `${sel}（${note}）` : sel;
+      return note || '';
+    }
+    function locText(l) { return joinSel(l.pos, l.posNote) || '未填位置'; }
+    function condText(l) { return joinSel(l.cond, l.condNote) || '未填狀況'; }
+    function sugText(l) { return joinSel(l.sug, l.sugNote) || '未填建議'; }
+
+    // 舊資料相容：把舊的單一位置/照片轉成新的處數結構
+    function ensureDefectModel(item) {
+      if (item.status !== 'fail') return;
+      if (!item.defectCount) item.defectCount = 1;
+      if (!item.locations) {
+        const first = emptyLoc();
+        first.posNote = item.location || '';
+        first.condNote = item.note || '';
+        first.photoBefore = item.photoBefore || '';
+        first.photoAfter = item.photoAfter || '';
+        item.locations = [first];
+        item.defectCount = 1;
+      }
+      while (item.locations.length < item.defectCount) item.locations.push(emptyLoc());
+      if (item.defectCount > PANORAMA_THRESHOLD) item.panoramic = item.panoramic || { photoBefore: '', photoAfter: '' };
+    }
+
+    function setDefectCount(spaceIdx, itemIdx, val) {
+      const item = appState.spaces[spaceIdx].items[itemIdx];
+      const n = Math.max(1, Math.min(30, parseInt(val, 10) || 1));
+      if (n < (item.locations || []).length) {
+        const hasPhotos = item.locations.slice(n).some(l => l.photoBefore || l.photoAfter);
+        if (hasPhotos && !confirm('減少處數會刪除多出那幾處的照片，確定要繼續嗎？')) {
+          renderLayer3();
+          return;
+        }
+      }
+      item.defectCount = n;
+      ensureDefectModel(item);
+      if (item.locations.length > n) item.locations.length = n;
+      renderLayer3();
+      saveStateToLocal();
+    }
+
+    function updateLocField(spaceIdx, itemIdx, locIdx, key, val) {
+      appState.spaces[spaceIdx].items[itemIdx].locations[locIdx][key] = val;
+      saveStateToLocal();
+    }
+
+    function triggerLocPhoto(spaceIdx, itemIdx, locIdx, type) {
+      pendingPhotoTarget = { spaceIdx, itemIdx, locIdx, type };
+      const input = document.getElementById('cameraInput');
+      input.value = '';
+      input.click();
+    }
+
+    function photoSlot(spaceIdx, itemIdx, locArg, type, src) {
+      const label = type === 'before' ? '現況存證' : '改善後';
+      const color = type === 'before' ? 'border-sky-300 text-sky-700' : 'border-emerald-300 text-emerald-700';
+      return `
+        <div class="w-28 shrink-0">
+          <button type="button" onclick="triggerLocPhoto(${spaceIdx}, ${itemIdx}, ${locArg}, '${type}')"
+            class="w-full h-20 rounded-lg border-2 border-dashed ${color} bg-white flex items-center justify-center overflow-hidden">
+            ${src ? `<img src="${src}" class="w-full h-full object-cover" />` : `<span class="text-[11px] font-bold">拍照</span>`}
+          </button>
+          <div class="text-[10px] text-center text-slate-500 mt-0.5">${label}照片</div>
+        </div>`;
+    }
+
+    // 報告：屋主版每項缺失的處數與照片
+    function ownerDefectRows(it) {
+      if (it.status !== 'fail') return '';
+      ensureDefectModel(it);
+      const list = it.defectCount > PANORAMA_THRESHOLD
+        ? [{
+            label: `全景（共 ${it.defectCount} 處）`,
+            desc: it.locations.map((l, i) => `${i + 1}. ${locText(l)}｜${condText(l)}｜建議：${sugText(l)}`).join('<br/>'),
+            before: it.panoramic.photoBefore,
+            after: it.panoramic.photoAfter
+          }]
+        : it.locations.map((l, i) => ({
+            label: `第 ${i + 1} 處`,
+            desc: `${locText(l)}｜${condText(l)}｜建議：${sugText(l)}`,
+            before: l.photoBefore,
+            after: l.photoAfter
+          }));
+      return list.map(x => `
+        <div class="mt-2 border border-red-200 rounded-lg p-2 break-inside-avoid">
+          <div class="text-xs font-bold text-red-700">${x.label}</div>
+          <div class="text-xs text-slate-700 mt-0.5">${x.desc}</div>
+          <div class="flex flex-wrap gap-3 mt-2">
+            ${x.before ? photoCell(x.before, '現況存證照片') : ''}
+            ${x.after ? photoCell(x.after, '改善後照片') : ''}
+          </div>
+        </div>`).join('');
+    }
+
     function renderSpaceInspectionTable() {
       const workspace = document.getElementById('inspectionWorkspace');
       const spaceIdx = appState.spaces.findIndex(s => s.id === appState.activeSpaceId);
@@ -1552,124 +1670,119 @@
       const metricsHtml = space.metricsDef.map(m => `
         <div class="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200">
           <label class="text-xs font-bold text-slate-600 whitespace-nowrap">${m.label}：</label>
-          <input type="text" value="${space.metricValues[m.key] || ''}" placeholder="${m.placeholder}"
+          <input type="text" value="${escAttr(space.metricValues[m.key])}" placeholder="${m.placeholder}"
             onchange="updateMetricValue(${spaceIdx}, '${m.key}', this.value)"
             class="w-24 text-xs font-bold text-[#0f294a] bg-white px-2 py-1 rounded border border-slate-300 outline-none" />
-        </div>
-      `).join('');
+        </div>`).join('');
+
+      const selectHtml = (opts, cur, js) => `
+        <select onchange="${js}" class="w-full text-xs px-2 py-1.5 rounded border border-slate-300 bg-white outline-none">
+          <option value="">請選擇</option>
+          ${opts.map(o => `<option value="${o}" ${o === cur ? 'selected' : ''}>${o}</option>`).join('')}
+        </select>`;
 
       const rowsHtml = space.items.map((item, itemIdx) => {
         const isFail = item.status === 'fail';
+        if (isFail) ensureDefectModel(item);
+        const panoramic = isFail && item.defectCount > PANORAMA_THRESHOLD;
+        const photoCount = isFail ? item.locations.filter(l => l.photoBefore).length : 0;
+
+        const locCards = isFail ? item.locations.map((l, locIdx) => {
+          const L = `${spaceIdx}, ${itemIdx}, ${locIdx}`;
+          const photos = panoramic ? '' : `
+            <div class="flex gap-3 pt-1">
+              ${photoSlot(spaceIdx, itemIdx, locIdx, 'before', l.photoBefore)}
+              ${photoSlot(spaceIdx, itemIdx, locIdx, 'after', l.photoAfter)}
+            </div>`;
+          return `
+            <div class="bg-white border border-red-200 rounded-xl p-2.5 space-y-2">
+              <div class="text-xs font-bold text-red-700">第 ${locIdx + 1} 處</div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-0.5">具體位置</label>
+                  ${selectHtml(POS_OPTIONS, l.pos, `updateLocField(${L}, 'pos', this.value)`)}
+                  <input type="text" value="${escAttr(l.posNote)}" placeholder="補充（例：右下角、距地30cm）"
+                    onchange="updateLocField(${L}, 'posNote', this.value)"
+                    class="mt-1 w-full text-xs px-2 py-1 rounded border border-slate-300 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-0.5">狀況描述</label>
+                  ${selectHtml(COND_OPTIONS, l.cond, `updateLocField(${L}, 'cond', this.value)`)}
+                  <input type="text" value="${escAttr(l.condNote)}" placeholder="補充狀況說明"
+                    onchange="updateLocField(${L}, 'condNote', this.value)"
+                    class="mt-1 w-full text-xs px-2 py-1 rounded border border-slate-300 outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-600 mb-0.5">修繕建議</label>
+                  ${selectHtml(SUG_OPTIONS, l.sug, `updateLocField(${L}, 'sug', this.value)`)}
+                  <input type="text" value="${escAttr(l.sugNote)}" placeholder="補充建議內容"
+                    onchange="updateLocField(${L}, 'sugNote', this.value)"
+                    class="mt-1 w-full text-xs px-2 py-1 rounded border border-slate-300 outline-none" />
+                </div>
+              </div>
+              ${photos}
+            </div>`;
+        }).join('') : '';
+
+        const panoCard = panoramic ? `
+          <div class="bg-white border-2 border-amber-300 rounded-xl p-2.5">
+            <div class="text-xs font-bold text-amber-700 mb-2">全景照片（共 ${item.defectCount} 處，請於下方逐一描述各處）</div>
+            <div class="flex gap-3">
+              ${photoSlot(spaceIdx, itemIdx, "'panorama'", 'before', item.panoramic.photoBefore)}
+              ${photoSlot(spaceIdx, itemIdx, "'panorama'", 'after', item.panoramic.photoAfter)}
+            </div>
+          </div>` : '';
+
+        const editor = isFail ? `
+          <div class="mt-2.5 bg-red-50/50 p-2.5 rounded-xl border border-red-200 space-y-2.5">
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="text-xs font-bold text-red-700">缺失處數</label>
+              <input type="number" min="1" max="30" value="${item.defectCount}"
+                onchange="setDefectCount(${spaceIdx}, ${itemIdx}, this.value)"
+                class="w-20 text-sm font-bold px-2 py-1 rounded border border-slate-300 bg-white" />
+              <span class="text-[11px] text-slate-500">${panoramic
+                ? `超過 ${PANORAMA_THRESHOLD} 處，改拍一張全景照片，並逐一描述各處`
+                : `每一處各拍一張現況存證照（已拍 ${photoCount} / ${item.defectCount}）`}</span>
+            </div>
+            ${panoCard}
+            ${locCards}
+          </div>` : '';
+
+        const btn = (st, label, on, off) => `
+          <button onclick="setItemStatus(${spaceIdx}, ${itemIdx}, '${st}')"
+            class="w-full px-2.5 py-1.5 rounded text-xs font-bold border transition ${item.status === st ? on : off}">${label}</button>`;
+
         return `
-          <tr class="${isFail ? 'bg-red-50/60' : 'hover:bg-slate-50'} border-b border-slate-200 transition">
-            <td class="p-3 align-top">
-              <div class="flex items-center gap-1.5">
+          <tr class="${isFail ? 'bg-red-50/60' : ''} border-b border-slate-200 align-top">
+            <td class="p-3">
+              <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-xs font-mono font-bold text-slate-400">${item.id}</span>
                 <span class="font-bold text-sm text-slate-800">${item.name}</span>
                 <span class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">${item.trade}</span>
               </div>
               <p class="text-xs text-slate-500 mt-1">${item.desc}</p>
-
-              ${isFail ? `
-                <div class="mt-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2 bg-white p-2.5 rounded-xl border border-red-200">
-                  <div>
-                    <label class="block text-[11px] font-bold text-red-700 mb-0.5">異常具體位置 (標記紙膠帶)</label>
-                    <input type="text" value="${item.location}" placeholder="例如：窗框右下角"
-                      onchange="updateItemField(${spaceIdx}, ${itemIdx}, 'location', this.value)"
-                      class="w-full text-xs px-2.5 py-1.5 rounded border border-slate-300 outline-none" />
-                  </div>
-                  <div>
-                    <label class="block text-[11px] font-bold text-red-700 mb-0.5">狀況描述與修繕建議</label>
-                    <input type="text" value="${item.note}" placeholder="例如：灑水滲水，需重打矽利康"
-                      onchange="updateItemField(${spaceIdx}, ${itemIdx}, 'note', this.value)"
-                      class="w-full text-xs px-2.5 py-1.5 rounded border border-slate-300 outline-none" />
-                  </div>
-                </div>
-              ` : ''}
+              ${editor}
             </td>
-
-            <td class="p-3 align-top text-center whitespace-nowrap">
-              <div class="inline-flex rounded-lg border border-slate-300 overflow-hidden">
-                <button type="button" onclick="setItemStatus(${spaceIdx}, ${itemIdx}, 'pass')"
-                  class="px-3 py-1.5 text-xs font-bold transition ${
-                    !isFail ? 'bg-emerald-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'
-                  }">
-                  合格
-                </button>
-                <button type="button" onclick="setItemStatus(${spaceIdx}, ${itemIdx}, 'fail')"
-                  class="px-3 py-1.5 text-xs font-bold transition ${
-                    isFail ? 'bg-red-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-100'
-                  }">
-                  不合格
-                </button>
+            <td class="p-3 text-center w-28">
+              <div class="flex flex-col gap-1.5">
+                ${btn('pass', '合格', 'bg-emerald-600 text-white border-emerald-600', 'bg-white text-emerald-700 border-emerald-300')}
+                ${btn('fail', '缺失', 'bg-red-600 text-white border-red-600', 'bg-white text-red-700 border-red-300')}
               </div>
             </td>
-
-            <td class="p-3 align-top text-center w-36">
-              ${item.photoBefore ? `
-                <div class="relative group inline-block">
-                  <img src="${item.photoBefore}" class="w-24 h-18 object-cover rounded-lg border border-slate-300 shadow-sm mx-auto" />
-                  <button onclick="triggerCamera(${spaceIdx}, ${itemIdx}, 'before')"
-                    class="mt-1 text-[11px] text-sky-700 font-bold underline block mx-auto">
-                    重拍現況
-                  </button>
-                </div>
-              ` : `
-                <button type="button" onclick="triggerCamera(${spaceIdx}, ${itemIdx}, 'before')"
-                  class="w-full py-2.5 px-2 rounded-xl border border-dashed border-sky-400 bg-sky-50/70 hover:bg-sky-100 text-[#0f294a] flex flex-col items-center justify-center gap-1 transition">
-                  <i data-lucide="camera" class="w-4 h-4 text-sky-600"></i>
-                  <span class="text-[11px] font-bold">現況拍照</span>
-                </button>
-              `}
-            </td>
-
-            <td class="p-3 align-top text-center w-36">
-              ${item.photoAfter ? `
-                <div class="relative inline-block">
-                  <img src="${item.photoAfter}" class="w-24 h-18 object-cover rounded-lg border-2 border-emerald-500 shadow-sm mx-auto" />
-                  <span class="inline-block mt-1 px-1.5 py-0.5 bg-emerald-100 text-emerald-800 rounded text-[10px] font-bold">已核銷</span>
-                </div>
-              ` : `
-                <button type="button" onclick="triggerCamera(${spaceIdx}, ${itemIdx}, 'after')"
-                  class="w-full py-2.5 px-2 rounded-xl border border-dashed ${
-                    isFail ? 'border-emerald-500 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-900' : 'border-slate-300 bg-slate-50 text-slate-400'
-                  } flex flex-col items-center justify-center gap-1 transition">
-                  <i data-lucide="check-square" class="w-4 h-4"></i>
-                  <span class="text-[11px] font-bold">改善後拍照</span>
-                </button>
-              `}
-            </td>
-          </tr>
-        `;
+          </tr>`;
       }).join('');
 
       workspace.innerHTML = `
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200 mb-4">
-          <div>
-            <h2 class="text-lg font-extrabold text-[#0f294a]">【${space.code}】${space.name}</h2>
-            <p class="text-xs text-slate-500">不合格項目填寫異常描述即可；「現況拍照」留存初驗影像，「改善後拍照」完成複驗核銷</p>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            ${metricsHtml}
-          </div>
-        </div>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse min-w-[680px]">
-            <thead>
-              <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-y border-slate-200">
-                <th class="p-3 font-bold">檢驗項目與重點說明</th>
-                <th class="p-3 font-bold text-center w-32">判定結果</th>
-                <th class="p-3 font-bold text-center w-36 bg-sky-50 text-[#0f294a]">現況存證照片 (初驗)</th>
-                <th class="p-3 font-bold text-center w-36 bg-emerald-50 text-emerald-900">改善後照片 (複驗/核銷)</th>
-              </tr>
+        <div class="flex flex-wrap gap-3 mb-4">${metricsHtml}</div>
+        <div class="overflow-x-auto rounded-xl border border-slate-200">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-100 text-slate-700 text-xs">
+              <tr><th class="p-3 font-bold">檢驗項目與缺失細項</th><th class="p-3 font-bold text-center w-28">判定</th></tr>
             </thead>
-            <tbody>
-              ${rowsHtml}
-            </tbody>
+            <tbody>${rowsHtml}</tbody>
           </table>
-        </div>
-      `;
+        </div>`;
+      if (window.lucide) lucide.createIcons();
     }
 
     function renderDefectSummaryView(allDefects) {
@@ -1917,7 +2030,9 @@
     }
 
     function setItemStatus(spaceIdx, itemIdx, status) {
-      appState.spaces[spaceIdx].items[itemIdx].status = status;
+      const item = appState.spaces[spaceIdx].items[itemIdx];
+      item.status = status;
+      ensureDefectModel(item);
       renderLayer3();
       saveStateToLocal();
     }
@@ -1963,14 +2078,15 @@
           ctx.fillText(stamp, 12, h - 11);
 
           const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.78);
-          const { spaceIdx, itemIdx, type } = pendingPhotoTarget;
+          const { spaceIdx, itemIdx, type, locIdx } = pendingPhotoTarget;
           const item = appState.spaces[spaceIdx].items[itemIdx];
-
+          if (type === 'before') item.status = 'fail';
+          ensureDefectModel(item);
+          const target = locIdx === 'panorama' ? item.panoramic : item.locations[locIdx];
           if (type === 'before') {
-            item.photoBefore = compressedDataUrl;
-            item.status = 'fail';
+            target.photoBefore = compressedDataUrl;
           } else {
-            item.photoAfter = compressedDataUrl;
+            target.photoAfter = compressedDataUrl;
             item.recheckDate = new Date().toISOString().split('T')[0];
           }
 
@@ -2009,7 +2125,7 @@
 
     function buildOwnerReportHTML(p, allDefects) {
       const summaryRows = appState.spaces.map(sp => {
-        const failCount = sp.items.filter(i => i.status === 'fail').length;
+        const failCount = sp.items.filter(i => i.status === 'fail').reduce((a, it) => a + (it.defectCount || 1), 0);
         return `
           <tr>
             <td class="border border-slate-400 px-3 py-1.5 font-bold">${sp.name}</td>
@@ -2029,17 +2145,13 @@
           const result = it.status === 'fail'
             ? '<span class="text-red-600 font-bold">缺失</span>'
             : (it.status === 'pass' ? '合格' : '未檢');
-          const photos = [
-            it.photoBefore ? photoCell(it.photoBefore, '現況照片') : '',
-            it.photoAfter ? photoCell(it.photoAfter, '改善後照片') : ''
-          ].join('');
           return `
             <tr class="break-inside-avoid">
               <td class="border border-slate-400 px-2 py-1 font-bold align-top">${it.name}</td>
               <td class="border border-slate-400 px-2 py-1 align-top">${it.desc || ''}</td>
               <td class="border border-slate-400 px-2 py-1 text-center align-top w-20">${result}</td>
             </tr>
-            ${photos ? `<tr class="break-inside-avoid"><td colspan="3" class="border border-slate-400 px-2 py-2"><div class="flex flex-wrap gap-3">${photos}</div></td></tr>` : ''}`;
+            ${it.status === 'fail' ? `<tr><td colspan="3" class="border border-slate-400 px-2 py-2">${ownerDefectRows(it)}</td></tr>` : ''}`;
         }).join('');
         return `
           <section class="mt-4">
