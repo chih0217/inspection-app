@@ -1487,6 +1487,22 @@
       document.getElementById('hasStudyRoom').checked = !!p.hasStudyRoom;
     }
 
+    function mergeSpaces(oldSpaces, newSpaces) {
+      newSpaces.forEach(ns => {
+        const os = oldSpaces.find(s => s.id === ns.id);
+        if (!os) return;
+        ns.panorama = os.panorama;
+        ns.metricValues = { ...ns.metricValues, ...os.metricValues };
+        ns.items.forEach(ni => {
+          const oi = os.items.find(x => x.id === ni.id);
+          if (!oi) return;
+          const keep = { ...oi };
+          delete keep.id; delete keep.name; delete keep.desc; delete keep.trade;
+          Object.assign(ni, keep);
+        });
+      });
+    }
+
     function handleBuildSpaces(e) {
       e.preventDefault();
       if (!appState.property.reportNo) {
@@ -1512,7 +1528,10 @@
         hasBackBalcony: document.getElementById('hasBackBalcony').checked,
         hasStudyRoom: document.getElementById('hasStudyRoom').checked
       };
+      const oldSpaces = appState.spaces;
       buildSpacesFromProperty();
+      mergeSpaces(oldSpaces, appState.spaces);
+      saveStateToLocal();
       goToLayer(3);
     }
 
