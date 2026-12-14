@@ -220,6 +220,34 @@
     </div>
   </main>
 
+  <!-- ==================== 入口：員工入口 / 客戶入口 ==================== -->
+  <main id="layerEntry" class="hidden flex-1 max-w-xl w-full mx-auto p-4 md:py-10">
+    <div class="space-y-4">
+      <button type="button" onclick="showLoginCard(); goToLayer(1);" class="w-full text-left bg-white rounded-2xl shadow-lg border border-slate-200 p-6 hover:border-sky-400 transition">
+        <div class="text-lg font-black text-[#0f294a]">員工入口</div>
+        <div class="text-sm text-slate-500 mt-1">登入後可以新建檔案、查詢舊案並產生報告。</div>
+      </button>
+      <button type="button" onclick="showCustomer()" class="w-full text-left bg-white rounded-2xl shadow-lg border border-slate-200 p-6 hover:border-sky-400 transition">
+        <div class="text-lg font-black text-[#0f294a]">客戶入口</div>
+        <div class="text-sm text-slate-500 mt-1">輸入姓名或電話，查看已完成的驗屋報告（唯讀）。</div>
+      </button>
+    </div>
+  </main>
+
+  <main id="layerCustomer" class="hidden flex-1 max-w-xl w-full mx-auto p-4 md:py-10">
+    <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6">
+      <button type="button" onclick="showEntry()" class="text-sm text-sky-700 font-bold mb-4">← 返回入口</button>
+      <h2 class="text-lg font-black text-[#0f294a] mb-1">客戶報告查詢</h2>
+      <p class="text-xs text-slate-500 mb-4">請同時輸入屋主姓名與聯絡電話，兩項都必須符合才會顯示報告。此頁面僅供閱讀，無法編輯。</p>
+      <form onsubmit="customerSearch(event)" class="space-y-3">
+        <input id="customerName" type="text" placeholder="屋主姓名" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-sky-500" />
+        <input id="customerPhone" type="tel" placeholder="聯絡電話" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-sky-500" />
+        <button type="submit" class="w-full py-2.5 rounded-xl bg-[#0f294a] text-white font-bold">查詢報告</button>
+      </form>
+      <div id="customerResults" class="mt-5 space-y-2"></div>
+    </div>
+  </main>
+
   <!-- ==================== 首頁：新案建立 / 舊案查詢 ==================== -->
   <main id="layerHome" class="hidden flex-1 max-w-xl w-full mx-auto p-4 md:py-10">
     <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6 md:p-8">
@@ -551,9 +579,13 @@
           { id: '0-3', name: '地下室車位丈量', desc: '長×寬×限高尺寸丈量與合約比對', trade: '泥作' },
           { id: '0-4', name: '總電箱與迴路標示', desc: '配電盤整線、線徑規格、NFB 無熔絲開關作動', trade: '機電' },
           { id: '0-5', name: '漏電斷路器(ELB)', desc: '廚房、衛浴、陽台潮濕區 ELB 跳脫測試(<0.1秒)', trade: '機電' },
-          { id: '0-6', name: '弱電箱與緊急電源', desc: '網路/電視/電話訊號導通、ATS 緊急插座供電測試', trade: '機電' },
-          { id: '0-7', name: '全室水壓與水質檢測', desc: '靜水壓、PH值、TDS水質檢測', trade: '給排水' },
-          { id: '0-8', name: '進戶管與穿樑套管', desc: '進戶管材質、減壓閥、水錘吸收器、穿樑套管防火填塞', trade: '給排水' }
+          { id: '0-6', name: '弱電箱體與配線整理', desc: '弱電箱內配線整理、標示與接地', trade: '機電' },
+          { id: '0-7', name: '網路訊號導通測試', desc: '網路孔訊號導通與速率測試', trade: '機電' },
+          { id: '0-8', name: '電視訊號導通測試', desc: '電視孔訊號導通與畫面品質', trade: '機電' },
+          { id: '0-9', name: '電話訊號導通測試', desc: '電話孔訊號導通', trade: '機電' },
+          { id: '0-10', name: 'ATS緊急插座供電測試', desc: '緊急插座切換供電測試', trade: '機電' },
+          { id: '0-11', name: '全室水壓與水質檢測', desc: '靜水壓、PH值、TDS水質檢測', trade: '給排水' },
+          { id: '0-12', name: '進戶管與穿樑套管', desc: '進戶管材質、減壓閥、水錘吸收器、穿樑套管防火填塞', trade: '給排水' }
         ]
       },
       living: {
@@ -566,13 +598,14 @@
         ],
         items: [
           { id: '1-1', name: '玄關大門總檢', desc: '防火標章、隔音氣密膠條、門檻水平、門鎖門弓器五金', trade: '鋁窗/門扇' },
-          { id: '1-2', name: '緊急求救與對講機', desc: '室內對講機視訊通話、玄關緊急求救壓扣連線測試', trade: '機電' },
+          { id: '1-2', name: '保全對講與緊急求救壓扣', desc: '室內對講機視訊通話、玄關緊急求救壓扣連線測試', trade: '機電' },
           { id: '1-3', name: '落地窗/開窗噴水測試', desc: '外側灑水15分+熱像儀/水分計(含水率檢測)', trade: '鋁窗' },
           { id: '1-4', name: '窗框水平與玻璃外觀', desc: '框體水平密合、紗窗紗線頭、玻璃厚度(mm)與刮傷', trade: '鋁窗' },
           { id: '1-5', name: '天花板與維修孔', desc: '天花板平整裂痕、滲漏水斑、維修孔與消防灑水頭配置', trade: '木作/油漆' },
           { id: '1-6', name: '樑柱牆面泥作與油漆', desc: '空心敲擊、轉角垂直度、油漆裂痕/波浪紋/髒污', trade: '泥作/油漆' },
           { id: '1-7', name: '地坪磁磚/木地板', desc: '空鼓敲擊、平整度、刮痕缺損、填縫與踢腳板收邊', trade: '磁磚' },
-          { id: '1-8', name: '插座開關與冷氣排水', desc: '相位極性、電壓(V)、弱電孔、冷氣排水灌水測試', trade: '機電' }
+          { id: '1-8', name: '插座開關與冷氣排水', desc: '相位極性、電壓(V)、冷氣排水灌水測試', trade: '機電' },
+          { id: '1-9', name: '弱電孔訊號導通', desc: '網路孔、電視孔、電話孔訊號導通測試', trade: '機電' }
         ]
       },
       bedroom: {
@@ -591,7 +624,8 @@
           { id: '2-5', name: '天花板與消防偵煙器', desc: '天花板平整度、水斑水漬、偵煙器與灑水頭位置', trade: '木作/油漆' },
           { id: '2-6', name: '樑柱牆面泥作與油漆', desc: '空心敲擊、轉角歪斜、油漆裂痕/色差/髒污', trade: '泥作/油漆' },
           { id: '2-7', name: '地坪磁磚/木地板', desc: '空鼓敲擊、平整度、刮痕缺損與踢腳板收邊', trade: '磁磚' },
-          { id: '2-8', name: '插座開關與弱電孔', desc: '雙切開關功能、插座極性相位、網路與電視孔訊號', trade: '機電' }
+          { id: '2-8', name: '插座開關與相位極性', desc: '雙切開關功能、插座極性相位', trade: '機電' },
+          { id: '2-9', name: '弱電孔訊號導通', desc: '網路孔與電視孔訊號導通測試', trade: '機電' }
         ]
       },
       kitchen: {
@@ -607,10 +641,11 @@
           { id: '3-2', name: '瓦斯與消防偵測器', desc: '瓦斯偵測器遮斷測試、消防偵煙器與灑水頭功能', trade: '機電' },
           { id: '3-3', name: '廚具三機外觀與功能', desc: '瓦斯爐/IH爐點火、排油煙機吸力、洗碗/烘碗機作動', trade: '機電/廚具' },
           { id: '3-4', name: '櫥櫃抽屜與檯面外觀', desc: '櫃體門片鉸鍊緩衝、抽屜滑軌、人造石檯面與烤漆玻璃', trade: '木作/廚具' },
-          { id: '3-5', name: '水槽給排水與防溢流', desc: '水龍頭冷熱水、水槽蓄水滿溢測試、存水彎接縫防漏', trade: '給排水' },
-          { id: '3-6', name: '矽利康與收邊品質', desc: '檯面靠牆、水槽周邊矽利康施打平整度與防霉收邊', trade: '泥作/油漆' },
-          { id: '3-7', name: '壁地磚與管道間檢查', desc: '壁地磚空鼓裂痕、油漆平整度、排油煙管穿牆密閉性', trade: '磁磚' },
-          { id: '3-8', name: '專用迴路插座檢測', desc: '冰箱、電器櫃專用插座極性相位與漏電斷路器連動', trade: '機電' }
+          { id: '3-5', name: '水槽給排水與防溢流', desc: '水龍頭冷熱水、水槽蓄水滿溢測試', trade: '給排水' },
+          { id: '3-6', name: '廚房水槽存水彎', desc: '存水彎安裝、接頭與排水管滲漏、排水順暢', trade: '給排水' },
+          { id: '3-7', name: '矽利康與收邊品質', desc: '檯面靠牆、水槽周邊矽利康施打平整度與防霉收邊', trade: '泥作/油漆' },
+          { id: '3-8', name: '壁地磚與管道間檢查', desc: '壁地磚空鼓裂痕、油漆平整度、排油煙管穿牆密閉性', trade: '磁磚' },
+          { id: '3-9', name: '專用迴路插座檢測', desc: '冰箱、電器櫃專用插座極性相位與漏電斷路器連動', trade: '機電' }
         ]
       },
       bathroom: {
@@ -628,7 +663,8 @@
           { id: '4-5', name: '淋浴間與隔間背牆', desc: '淋浴拉門噴水防滲、牆面噴水測試、隔間背牆水分檢測', trade: '鋁窗/泥作' },
           { id: '4-6', name: '門檻止水與淹水評估', desc: '乾濕區門檻與衛浴大門門檻止水測試(防滲至外部地板)', trade: '泥作' },
           { id: '4-7', name: '馬桶與面盆浴櫃總檢', desc: '馬桶沖水與底座穩固、面盆溢水與排水、鏡浴櫃五金', trade: '給排水' },
-          { id: '4-8', name: '浴缸/花灑與天花板', desc: '浴缸蓄水排水與檢修孔、花灑冷熱水、天花板與維修孔', trade: '給排水/木作' }
+          { id: '4-8', name: '面盆與地面存水彎', desc: '面盆與地面排水存水彎安裝、接縫防漏', trade: '給排水' },
+          { id: '4-9', name: '浴缸/花灑與天花板', desc: '浴缸蓄水排水與檢修孔、花灑冷熱水、天花板與維修孔', trade: '給排水/木作' }
         ]
       },
       balcony: {
@@ -645,8 +681,9 @@
           { id: '5-4', name: '紗門與矽利康收邊', desc: '三合一門紗網密合度、外框四周防水矽利康施打品質', trade: '鋁窗' },
           { id: '5-5', name: '冷氣排水與瓦斯穿牆', desc: '冷氣排水管測試、瓦斯管穿牆套管位置與防漏密封', trade: '給排水' },
           { id: '5-6', name: '水龍頭與洗衣機給排水', desc: '陽台水龍頭水壓與排水順暢度、防水插座相位與防護蓋', trade: '給排水/機電' },
-          { id: '5-7', name: '曬衣架/欄杆/燈具', desc: '電動或手搖曬衣架升降功能、欄杆穩固度、防水燈罩', trade: '機電/鐵件' },
-          { id: '5-8', name: '陽台壁磚與地磚外觀', desc: '壁磚與地磚空鼓敲擊、裂痕、缺損與填縫狀況', trade: '磁磚' }
+          { id: '5-7', name: '洗衣機排水存水彎', desc: '洗衣機排水存水彎安裝與接縫防漏', trade: '給排水' },
+          { id: '5-8', name: '曬衣架/欄杆/燈具', desc: '電動或手搖曬衣架升降功能、欄杆穩固度、防水燈罩', trade: '機電/鐵件' },
+          { id: '5-9', name: '陽台壁磚與地磚外觀', desc: '壁磚與地磚空鼓敲擊、裂痕、缺損與填縫狀況', trade: '磁磚' }
         ]
       }
     };
@@ -991,7 +1028,7 @@
       document.getElementById('btnCases').classList.add('hidden');
       document.getElementById('loginPhone').value = '';
       document.getElementById('loginPin').value = '';
-      goToLayer(1);
+      showEntry();
     }
 
     // =========================================================================
@@ -1025,7 +1062,7 @@
         unit_floor: p.unitFloor || null,
         inspect_date: p.inspectDate || null,
         created_by: appState.currentUser ? appState.currentUser.name : null,
-        data: { ...JSON.parse(JSON.stringify(appState)), currentUser: null },
+        data: { ...JSON.parse(JSON.stringify(appState)), currentUser: null, schemaVersion: 2 },
         updated_at: new Date().toISOString()
       };
     }
@@ -1122,13 +1159,42 @@
       }
     }
 
+    const OLD_TO_NEW_ID = { '0-7': '0-11', '0-8': '0-12', '3-6': '3-7', '3-7': '3-8', '3-8': '3-9', '4-8': '4-9', '5-7': '5-8', '5-8': '5-9' };
+
+    function tplKeyFromSpaceId(id) {
+      if (id === 'system00' || id === 'living' || id === 'kitchen') return id;
+      if (id.startsWith('room_') || id === 'study_room') return 'bedroom';
+      if (id.startsWith('bath_')) return 'bathroom';
+      if (id.startsWith('balcony_')) return 'balcony';
+      return null;
+    }
+
+    function migrateCaseData(data) {
+      if (!data || (data.schemaVersion || 1) >= 2 || !Array.isArray(data.spaces)) return data;
+      data.spaces = data.spaces.map(sp => {
+        const tpl = TEMPLATE_DB[tplKeyFromSpaceId(sp.id)];
+        if (!tpl) return sp;
+        const fresh = tpl.items.map(it => ({ ...it, status: 'pass', location: '', note: '', photoBefore: '', photoAfter: '', recheckDate: '' }));
+        (sp.items || []).forEach(old => {
+          const target = fresh.find(it => it.id === (OLD_TO_NEW_ID[old.id] || old.id));
+          if (!target) return;
+          const keep = { ...old };
+          delete keep.id; delete keep.name; delete keep.desc; delete keep.trade;
+          Object.assign(target, keep);
+        });
+        return { ...sp, metricsDef: tpl.metrics, items: fresh };
+      });
+      data.schemaVersion = 2;
+      return data;
+    }
+
     async function openCaseByNo(reportNo) {
       try {
         requireCloud();
         const { data, error } = await sb.from('inspections').select('data').eq('report_no', reportNo).single();
         if (error) throw error;
         const currentUser = appState.currentUser;
-        appState = data.data;
+        appState = migrateCaseData(data.data);
         appState.currentUser = currentUser;
         appState.property.cloudSaved = true;
         closeCaseManager();
@@ -1621,17 +1687,20 @@
                   cond: ['滲漏水', '排水不順', '積水/坡度不足', '水壓不足', '管口未封閉', '作動異常', '固定不穩', '其他'] },
       metal:    { pos: ['欄杆', '曬衣架', '燈具', '固定件'],
                   cond: ['鬆動', '生鏽/刮傷', '升降異常', '功能異常', '其他'] },
+      weak: { pos: ['網路孔', '電視孔', '電話孔', '弱電箱', 'ATS緊急插座', '其他'],
+              cond: ['無訊號', '訊號不良', '接線鬆脫', '無電/電壓異常', '功能異常', '其他'] },
       contract: { pos: ['品牌型號', '尺寸', '圖面標示', '車位'],
                   cond: ['與合約不符', '尺寸不足', '標示不清', '其他'] }
     };
 
     const ITEM_CAT = {
-      '0-1': 'contract', '0-2': 'contract', '0-3': 'contract', '0-4': 'elec', '0-5': 'elec', '0-6': 'elec', '0-7': 'plumb', '0-8': 'plumb',
-      '1-1': 'door', '1-2': 'elec', '1-3': 'window', '1-4': 'window', '1-5': 'plaster', '1-6': 'plaster', '1-7': 'tile', '1-8': 'elec',
-      '2-1': 'door', '2-2': 'window', '2-3': 'window', '2-4': 'plumb', '2-5': 'plaster', '2-6': 'plaster', '2-7': 'tile', '2-8': 'elec',
-      '3-1': 'window', '3-2': 'elec', '3-3': 'elec', '3-4': 'wood', '3-5': 'plumb', '3-6': 'plaster', '3-7': 'tile', '3-8': 'elec',
-      '4-1': 'plumb', '4-2': 'window', '4-3': 'tile', '4-4': 'tile', '4-5': 'window', '4-6': 'tile', '4-7': 'plumb', '4-8': 'plumb',
-      '5-1': 'plumb', '5-2': 'tile', '5-3': 'door', '5-4': 'window', '5-5': 'plumb', '5-6': 'plumb', '5-7': 'metal', '5-8': 'tile'
+      '0-1': 'contract', '0-2': 'contract', '0-3': 'contract', '0-4': 'elec', '0-5': 'elec',
+      '0-6': 'weak', '0-7': 'weak', '0-8': 'weak', '0-9': 'weak', '0-10': 'weak', '0-11': 'plumb', '0-12': 'plumb',
+      '1-1': 'door', '1-2': 'elec', '1-3': 'window', '1-4': 'window', '1-5': 'plaster', '1-6': 'plaster', '1-7': 'tile', '1-8': 'elec', '1-9': 'weak',
+      '2-1': 'door', '2-2': 'window', '2-3': 'window', '2-4': 'plumb', '2-5': 'plaster', '2-6': 'plaster', '2-7': 'tile', '2-8': 'elec', '2-9': 'weak',
+      '3-1': 'window', '3-2': 'elec', '3-3': 'elec', '3-4': 'wood', '3-5': 'plumb', '3-6': 'plumb', '3-7': 'plaster', '3-8': 'tile', '3-9': 'elec',
+      '4-1': 'plumb', '4-2': 'window', '4-3': 'tile', '4-4': 'tile', '4-5': 'window', '4-6': 'tile', '4-7': 'plumb', '4-8': 'plumb', '4-9': 'plumb',
+      '5-1': 'plumb', '5-2': 'tile', '5-3': 'door', '5-4': 'window', '5-5': 'plumb', '5-6': 'plumb', '5-7': 'plumb', '5-8': 'metal', '5-9': 'tile'
     };
 
     // ---------- 個別項目的細項（項目）、位置、狀況、建議覆寫 ----------
@@ -1643,22 +1712,29 @@
       '0-3': { pos: ['長度', '寬度', '限高'],
                cond: ['尺寸不足', '與合約不符', '其他'],
                sug: ['請修正', '其他'] },
-      '0-6': { pos: ['弱電箱', '網路', '電視', '電話', 'ATS緊急插座'],
-               cond: ['無訊號', '訊號不良', '接線鬆脫', '無電/電壓異常', '功能異常', '其他'] },
-      '0-7': { subs: ['水壓', 'PH值', '水質檢驗'],
-               pos: ['全室主幹', '廚房', '衛浴', '陽台'],
-               cond: ['水壓不足', 'PH值異常', '水質異常', '漏水', '其他'] },
-      '0-8': { subs: ['減壓閥', '水錘吸收器', '穿梁套管', '防火填塞'],
-               pos: ['進戶管', '穿梁位置', '管口', '其他'],
-               cond: [...CATS.plumb.cond, '填塞不完全'] },
-      '3-6': { pos: ['檯面', '水槽周邊', '牆面收邊'],
+      '0-11': { subs: ['水壓', 'PH值', '水質檢驗'],
+                pos: ['全室主幹', '廚房', '衛浴', '陽台'],
+                cond: ['水壓不足', 'PH值異常', '水質異常', '漏水', '其他'] },
+      '0-12': { subs: ['減壓閥', '水錘吸收器', '穿梁套管', '防火填塞'],
+                pos: ['進戶管', '穿梁位置', '管口', '其他'],
+                cond: [...CATS.plumb.cond, '填塞不完全'] },
+      '3-6': { pos: ['存水彎', '排水接頭', '排水管', '其他'],
+               cond: ['滲漏水', '接縫防漏不良', '排水不順', '未設置存水彎', '其他'],
+               sug: ['更換存水彎', '重新接管/更換接頭', '重新密封接縫', '其他'] },
+      '3-7': { pos: ['檯面', '水槽周邊', '牆面收邊'],
                cond: ['不平整', '破口', '髒污', '施打不良', '其他'] },
-      '3-7': { cond: [...CATS.tile.cond, '填塞不完全'] },
+      '3-8': { cond: [...CATS.tile.cond, '填塞不完全'] },
       '4-1': { cond: [...CATS.plumb.cond, '泥沙堵塞'] },
+      '4-8': { pos: ['存水彎', '排水接頭', '排水管', '其他'],
+               cond: ['滲漏水', '接縫防漏不良', '排水不順', '未設置存水彎', '其他'],
+               sug: ['更換存水彎', '重新接管/更換接頭', '重新密封接縫', '其他'] },
       '5-1': { cond: [...CATS.plumb.cond, '泥沙堵塞'] },
       '5-4': { pos: ['三合一門紗網', '外框四周', '收邊'],
                cond: ['不平整', '破口', '髒污', '施打不良', '其他'] },
-      '5-5': { cond: [...CATS.plumb.cond, '填塞不完全'] }
+      '5-5': { cond: [...CATS.plumb.cond, '填塞不完全'] },
+      '5-7': { pos: ['存水彎', '排水接頭', '排水管', '其他'],
+               cond: ['滲漏水', '接縫防漏不良', '排水不順', '未設置存水彎', '其他'],
+               sug: ['更換存水彎', '重新接管/更換接頭', '重新密封接縫', '其他'] }
     };
 
     // 修繕建議依「狀況」決定，例如：空心 → 灌注 / 重新鋪貼；刮傷 → 修補噴漆
@@ -2597,6 +2673,76 @@
       });
     }
 
+    let customerSavedState = null;
+
+    function showEntry() {
+      ['layer1', 'layer2', 'layer3', 'layerHome', 'layerCustomer'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+      document.getElementById('layerEntry').classList.remove('hidden');
+    }
+
+    function showCustomer() {
+      ['layer1', 'layer2', 'layer3', 'layerHome', 'layerEntry'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.add('hidden');
+      });
+      document.getElementById('layerCustomer').classList.remove('hidden');
+      document.getElementById('customerResults').innerHTML = '';
+    }
+
+    async function customerSearch(e) {
+      e.preventDefault();
+      const name = document.getElementById('customerName').value.trim().replace(/[,()%*]/g, '');
+      const phone = document.getElementById('customerPhone').value.trim().replace(/[\s-]/g, '').replace(/[,()%*]/g, '');
+      const box = document.getElementById('customerResults');
+      if (!name || !phone) {
+        alert('請同時輸入屋主姓名與聯絡電話。');
+        return;
+      }
+      box.innerHTML = '<p class="text-sm text-slate-400 text-center py-4">查詢中…</p>';
+      try {
+        requireCloud();
+        const { data, error } = await sb.from('inspections')
+          .select('report_no, owner_name, project_name, unit_floor, inspect_date')
+          .eq('data->>completed', 'true')
+          .ilike('owner_name', `%${name}%`)
+          .ilike('owner_phone', `%${phone}%`)
+          .order('report_no', { ascending: false });
+        if (error) throw error;
+        if (data.length === 0) {
+          box.innerHTML = '<p class="text-sm text-slate-500 text-center py-4">查無符合的已完成報告，請確認姓名與電話是否與建檔時相同。</p>';
+          return;
+        }
+        box.innerHTML = data.map(r => `
+          <div class="border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-3">
+            <div class="text-sm min-w-0">
+              <div class="font-mono font-bold">${r.report_no}</div>
+              <div>${r.project_name || '-'} ${r.unit_floor || ''}</div>
+              <div class="text-xs text-slate-500">檢驗日期 ${r.inspect_date || '-'}</div>
+            </div>
+            <button type="button" onclick="viewCustomerReport('${r.report_no}')" class="bg-[#0f294a] text-white text-xs font-bold px-3 py-2 rounded-lg shrink-0">查看報告</button>
+          </div>`).join('');
+      } catch (err) {
+        box.innerHTML = `<p class="text-sm text-red-600">查詢失敗：${err.message}</p>`;
+      }
+    }
+
+    async function viewCustomerReport(reportNo) {
+      try {
+        requireCloud();
+        const { data, error } = await sb.from('inspections').select('data').eq('report_no', reportNo).single();
+        if (error) throw error;
+        customerSavedState = appState;
+        appState = migrateCaseData(data.data);
+        appState.currentUser = null;
+        openReportModal('owner');
+      } catch (err) {
+        alert('無法開啟報告：' + err.message);
+      }
+    }
+
     function openPhotoViewer(src) {
       let v = document.getElementById('photoViewer');
       if (!v) {
@@ -2615,6 +2761,10 @@
     });
 
     function closeReportModal() {
+      if (customerSavedState) {
+        appState = customerSavedState;
+        customerSavedState = null;
+      }
       document.getElementById('reportModal').classList.add('hidden');
     }
 
@@ -2728,6 +2878,11 @@
       if (fails > 0) return '□全數合格 ☑有缺失';
       if (pending > 0) return '□全數合格 □有缺失 ☑無';
       return '☑全數合格 □有缺失';
+    }
+
+    const REPORT_DISCLAIMER = '本報告為驗屋與修繕作業之參考文件，檢驗範圍以現場目視、量測及儀器檢測結果為限，不構成法律意見，亦不具鑑定效力。本報告不得作為訴訟或仲裁之唯一依據。若涉及建築結構安全或結構性缺失，請另行委託土木技師公會或具執業資格之土木技師進行結構鑑定。本報告之使用及其後果，由使用者自行負責。';
+    function reportDisclaimerHtml() {
+      return `<div class="border border-slate-400 rounded px-3 py-2 mt-4 text-[11px] leading-relaxed text-slate-700"><b>免責聲明</b>　${REPORT_DISCLAIMER}</div>`;
     }
 
     function reportPageHeaderHtml(p) {
@@ -2869,6 +3024,7 @@
           <h2 class="font-extrabold text-[#0f294a] mt-4 mb-1">三、現場會勘結論與三方點交簽認</h2>
           ${conclusionBlock}
 
+          ${reportDisclaimerHtml()}
           <div class="page-break"></div>
           <h2 class="font-extrabold text-[#0f294a] mb-1">四、各空間現況紀錄</h2>
           ${textSections}
@@ -2893,6 +3049,7 @@
           </div>
           <p class="text-xs mb-3">缺失總計 <b>${allDefects.length}</b> 處，待改善 <b class="text-amber-700">${pendingCount}</b> 處，請依編號逐項改善後回報複驗。</p>
           ${buildDefectPhotoTable(allDefects)}
+          ${reportDisclaimerHtml()}
           ${sigGrid()}
         </div>`;
     }
@@ -2999,8 +3156,9 @@
         appState.currentUser = savedUser;
         ['btnLogout', 'btnUsers', 'btnCases'].forEach(id => document.getElementById(id).classList.remove('hidden'));
         goToLayer(0);
-      } else if (savedPhone && usersDb.length > 0) {
-        clearSession();
+      } else {
+        if (savedPhone && usersDb.length > 0) clearSession();
+        showEntry();
       }
       updateSyncUI();
       if (window.lucide) lucide.createIcons();
