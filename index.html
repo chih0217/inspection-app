@@ -44,7 +44,7 @@
 
     /* 手機版：空間列可左右滑動並固定在上方；其餘內容只上下滑動 */
     @media (max-width: 640px) {
-      #inspectionWorkspace { display: block !important; min-width: 0; width: 100%; overflow: hidden; }
+      #inspectionWorkspace { display: block !important; min-width: 0; width: 100%; }
       #inspectionWorkspace * { max-width: 100%; box-sizing: border-box; }
       #inspectionWorkspace .flex { flex-wrap: wrap; }
       #inspectionWorkspace .whitespace-nowrap { white-space: normal !important; }
@@ -2231,7 +2231,8 @@
             </div>`;
         }
         return `
-          <div class="w-36 shrink-0">
+          <div class="w-36 shrink-0 relative">
+            ${ev.added ? `<button type="button" onclick="removeEvidence(${spaceIdx}, ${itemIdx}, ${k})" class="absolute -top-2 -right-2 z-10 w-5 h-5 rounded-full bg-white border border-slate-400 text-slate-500 text-xs leading-none">×</button>` : ''}
             ${evidenceSlot(spaceIdx, itemIdx, k, ev.photo)}
             <input type="text" value="${escAttr(ev.label)}" placeholder="照片說明" onchange="updateEvidence(${spaceIdx}, ${itemIdx}, ${k}, 'label', this.value)" class="mt-1 w-full text-[11px] px-2 py-1 rounded border border-slate-300 outline-none" />
             <input type="text" value="${escAttr(ev.note)}" placeholder="補充" onchange="updateEvidence(${spaceIdx}, ${itemIdx}, ${k}, 'note', this.value)" class="mt-1 w-full text-[11px] px-2 py-1 rounded border border-slate-300 outline-none" />
@@ -2255,6 +2256,14 @@
       saveStateToLocal();
     }
 
+    function removeEvidence(spaceIdx, itemIdx, k) {
+      const item = appState.spaces[spaceIdx].items[itemIdx];
+      if (item.evidence[k].photo && !confirm('刪除這個照片欄位？照片會一併刪除。')) return;
+      item.evidence.splice(k, 1);
+      renderLayer3();
+      saveStateToLocal();
+    }
+
     function updateEvidence(spaceIdx, itemIdx, k, key, val) {
       appState.spaces[spaceIdx].items[itemIdx].evidence[k][key] = val;
       saveStateToLocal();
@@ -2263,7 +2272,7 @@
     function addEvidence(spaceIdx, itemIdx) {
       const item = appState.spaces[spaceIdx].items[itemIdx];
       ensureEvidence(item);
-      item.evidence.push({ label: '補充照片', photo: '', note: '' });
+      item.evidence.push({ label: '補充照片', photo: '', note: '', added: true });
       renderLayer3();
       saveStateToLocal();
     }
@@ -2417,7 +2426,7 @@
           </tr>`;
       }).join('');
 
-      const indexHtml = order.map(i => `<button type="button" onclick="jumpToItem(${i})" class="w-full text-[10px] font-mono font-bold py-1 rounded bg-slate-100 hover:bg-sky-100 text-slate-600">${space.items[i].id}</button>`).join('');
+      const indexHtml = order.map(i => `<button type="button" onclick="jumpToItem(${i})" title="${escAttr(space.items[i].name)}" class="w-16 h-16 rounded-lg bg-white border border-slate-300 shadow-sm hover:bg-sky-50 flex flex-col items-center justify-center leading-tight"><span class="font-mono font-bold text-[11px] text-slate-700">${space.items[i].id}</span><span class="text-[10px] text-slate-500 mt-0.5">${escAttr(space.items[i].name.slice(0, 5))}</span></button>`).join('');
       const panoRowHtml = `
           <tr class="bg-violet-50/50 border-b border-slate-200 align-top">
             <td class="p-3" colspan="2">
@@ -2442,7 +2451,7 @@
             <tbody>${panoRowHtml}${rowsHtml}</tbody>
           </table>
         </div>
-        <aside class="w-14 shrink-0 sticky top-28 space-y-1 max-h-[70vh] overflow-y-auto">${indexHtml}</aside>
+        <aside class="w-16 shrink-0 sticky top-24 self-start space-y-2 max-h-[75vh] overflow-y-auto">${indexHtml}</aside>
         </div>`;
       if (window.lucide) lucide.createIcons();
     }
