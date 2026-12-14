@@ -122,7 +122,10 @@
         <div class="h-px bg-white/20 flex-1 mx-2"></div>
         <button onclick="goToLayer(3)" id="step3Tab" class="flex items-center gap-1.5 text-slate-300">
           <span class="w-5 h-5 rounded-full bg-white/20 text-white flex items-center justify-center text-[11px]">3</span>
-          <span>分區查驗與簽認</span>
+          <span>分區查驗</span>
+        </button><button onclick="goToLayer(4)" id="step4Tab" class="flex items-center gap-1.5 text-slate-300">
+          <span class="w-5 h-5 rounded-full bg-white/20 text-white flex items-center justify-center text-[11px]">4</span>
+          <span>簽認與報告</span>
         </button>
       </div>
     </div>
@@ -1473,13 +1476,16 @@
       }
 
       ['layerEntry', 'layerCustomer'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      if (layerNum === 4) appState.activeSpaceId = 'SIGN';
+      if ((layerNum === 3 || layerNum === 4) && appState.activeSpaceId === 'SIGN' && layerNum === 3) appState.activeSpaceId = appState.spaces[0] ? appState.spaces[0].id : null;
+      if (layerNum === 3 || layerNum === 4) renderLayer3();
       appState.currentLayer = layerNum;
       document.getElementById('layer1').classList.toggle('hidden', layerNum !== 1);
       document.getElementById('layer2').classList.toggle('hidden', layerNum !== 2);
-      document.getElementById('layer3').classList.toggle('hidden', layerNum !== 3);
+      document.getElementById('layer3').classList.toggle('hidden', layerNum !== 3 && layerNum !== 4);
       document.getElementById('layerHome').classList.toggle('hidden', layerNum !== 0);
 
-      [1, 2, 3].forEach(n => {
+      [1, 2, 3, 4].forEach(n => {
         const tab = document.getElementById(`step${n}Tab`);
         const circle = tab.querySelector('span:first-child');
         if (n === layerNum) {
@@ -1697,11 +1703,7 @@
           <span>缺失清單</span>
           <span class="px-2 py-0.5 rounded-full text-xs font-extrabold ${isList ? 'bg-white text-red-600' : 'bg-red-600 text-white'}">${allDefects.length}</span>
         </button>
-        <button onclick="switchSpaceTab('SIGN')"
-          class="shrink-0 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition flex items-center gap-1.5 border ${isSign ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm' : 'bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100'}">
-          <i data-lucide="pen-tool" class="w-4 h-4"></i>
-          <span>簽認與報告</span>
-        </button>
+        <button onclick="switchSpaceTab('DEFECT_LIST')" class="shrink-0 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold border bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100 flex items-center gap-1.5"><i data-lucide="camera" class="w-4 h-4"></i><span>拍照核銷</span></button>
       `;
 
       tabsContainer.innerHTML = tabsHtml;
@@ -2290,6 +2292,10 @@
         </div>`).join('')}</div>`;
     }
 
+    function itemDisplayId(sp, it) {
+      return `${parseInt(sp.name, 10) || 0}-${it.id.split('-')[1]}`;
+    }
+
     const GROUP_ORDER = { '合約': 0, '土建': 1, '機電': 2 };
     function groupOf(item) {
       if (['0-1', '0-2', '0-3'].includes(item.id)) return '合約';
@@ -2403,7 +2409,7 @@
           <tr id="item-${itemIdx}" class="${isFail ? 'bg-red-50/60' : ''} border-b border-slate-200 align-top">
             <td class="p-3">
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-xs font-mono font-bold text-slate-400">${item.id}</span>
+                <span class="text-xs font-mono font-bold text-slate-400">${itemDisplayId(space, item)}</span>
                 <span class="font-bold text-sm text-slate-800">${item.name}</span>
                 <span class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">${item.trade}</span>
               </div>
@@ -2426,7 +2432,8 @@
           </tr>`;
       }).join('');
 
-      const indexHtml = order.map(i => `<button type="button" onclick="jumpToItem(${i})" title="${escAttr(space.items[i].name)}" class="w-16 h-16 rounded-lg bg-white border border-slate-300 shadow-sm hover:bg-sky-50 flex flex-col items-center justify-center leading-tight"><span class="font-mono font-bold text-[11px] text-slate-700">${space.items[i].id}</span><span class="text-[10px] text-slate-500 mt-0.5">${escAttr(space.items[i].name.slice(0, 5))}</span></button>`).join('');
+      const seqOrder = space.items.map((_, i) => i).sort((a, b) => parseInt(space.items[a].id.split('-')[1], 10) - parseInt(space.items[b].id.split('-')[1], 10));
+      const indexHtml = seqOrder.map(i => `<button type="button" onclick="jumpToItem(${i})" title="${escAttr(space.items[i].name)}" class="w-16 h-16 rounded-lg bg-white border border-slate-300 shadow-sm hover:bg-sky-50 flex flex-col items-center justify-center leading-tight"><span class="font-mono font-bold text-[11px] text-slate-700">${itemDisplayId(space, space.items[i])}</span><span class="text-[10px] text-slate-500 mt-0.5">${escAttr(space.items[i].name.slice(0, 5))}</span></button>`).join('');
       const panoRowHtml = `
           <tr class="bg-violet-50/50 border-b border-slate-200 align-top">
             <td class="p-3" colspan="2">
@@ -3168,27 +3175,34 @@
           </table>`;
       }).join('');
 
-      // 五、現況照片表（每個空間一頁起，接在文字表格之後）
+      // 五、現況照片表（每頁 8 張，兩欄，大項目說明在照片上方）
       const photoSections = appState.spaces.map(sp => {
+        const cells = [];
+        sp.items.forEach(it => {
+          ensureEvidence(it);
+          const caption = `${itemDisplayId(sp, it)} ${it.name}`;
+          const shown = it.evidence.filter(ev => ev.photo);
+          if (shown.length === 0) cells.push({ caption, photo: '', sub: '' });
+          else shown.forEach(ev => cells.push({ caption, photo: ev.photo, sub: ev.kind === 'glass' ? `玻璃厚度 ${ev.thickness || '-'} mm` : (ev.label || '') }));
+        });
+        const pages = [];
+        for (let i = 0; i < cells.length; i += 8) pages.push(cells.slice(i, i + 8));
         const pano = sp.panorama
-          ? `<img src="${sp.panorama}" class="w-full object-cover rounded border mb-2" style="aspect-ratio:4/3" />`
-          : '<div class="w-full mb-2 border border-dashed border-violet-300 rounded flex items-center justify-center text-xs text-violet-500" style="aspect-ratio:4/3">空間全景照片位置</div>';
-        const rows = sp.items.map(it => {
-          const photo = evidenceHtml(it);
-          return `
-            <tr class="break-inside-avoid">
-              <td class="border border-slate-400 px-2 py-1 align-top w-40"><span class="font-mono text-[11px] text-slate-500">${it.id}</span><br/><span class="font-bold">${it.name}</span></td>
-              <td class="border border-slate-400 px-2 py-1 align-top">${photo}</td>
-            </tr>`;
-        }).join('');
+          ? `<img src="${sp.panorama}" class="w-1/2 mx-auto object-cover rounded border mb-2" style="aspect-ratio:4/3" />`
+          : '';
         return `
           <div class="page-break"></div>
           <div class="font-bold text-white px-3 py-1.5 text-sm" style="background:#4aabc7">${sp.name}</div>
           ${pano}
-          <table class="w-full text-xs mb-4">
-            <thead><tr class="bg-slate-100"><th class="border border-slate-400 px-2 py-1">大項目</th><th class="border border-slate-400 px-2 py-1">現況照片</th></tr></thead>
-            <tbody>${rows}</tbody>
-          </table>`;
+          ${pages.map((pg, pi) => `
+            ${pi > 0 ? '<div class="page-break"></div>' : ''}
+            <div class="grid grid-cols-2 gap-3 mt-2">
+              ${pg.map(c => `
+                <div class="break-inside-avoid">
+                  <div class="text-[11px] font-bold text-slate-800 mb-0.5">${escAttr(c.caption)}${c.sub ? `｜${escAttr(c.sub)}` : ''}</div>
+                  ${c.photo ? `<img src="${c.photo}" class="w-full h-36 object-cover rounded border" />` : '<div class="w-full h-36 border border-dashed border-slate-300 rounded flex items-center justify-center text-[10px] text-slate-400">現況照片位置</div>'}
+                </div>`).join('')}
+            </div>`).join('')}`;
       }).join('');
 
       return `
