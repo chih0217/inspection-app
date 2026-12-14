@@ -99,6 +99,7 @@
           <span id="syncDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
           <span id="syncText">已連線・本地已安全儲存</span>
         </div>
+        <button onclick="showCustomer()" class="text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition shrink-0">客戶查詢</button>
         <button onclick="openCaseManager()" id="btnCases" class="hidden text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition flex items-center gap-1"><i data-lucide="database" class="w-3.5 h-3.5"></i><span>資料庫</span></button>
         <button onclick="openUserManager()" id="btnUsers" class="hidden text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition flex items-center gap-1"><i data-lucide="users" class="w-3.5 h-3.5"></i><span>人員管理</span></button>
         <button onclick="handleLogout()" id="btnLogout" class="hidden text-xs bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition">
@@ -236,7 +237,7 @@
 
   <main id="layerCustomer" class="hidden flex-1 max-w-xl w-full mx-auto p-4 md:py-10">
     <div class="bg-white rounded-2xl shadow-lg border border-slate-200 p-6">
-      <button type="button" onclick="showEntry()" class="text-sm text-sky-700 font-bold mb-4">← 返回入口</button>
+      <button type="button" onclick="backFromCustomer()" class="text-sm text-sky-700 font-bold mb-4">← 返回</button>
       <h2 class="text-lg font-black text-[#0f294a] mb-1">客戶報告查詢</h2>
       <p class="text-xs text-slate-500 mb-4">請同時輸入屋主姓名與聯絡電話，兩項都必須符合才會顯示報告。此頁面僅供閱讀，無法編輯。</p>
       <form onsubmit="customerSearch(event)" class="space-y-3">
@@ -1159,6 +1160,8 @@
       }
     }
 
+    const SPACE_NAME_BY_ID = { system00: '00.全屋系統', kitchen: '06.廚房空間', room_1: '02.主臥室', room_2: '04.臥室一', room_3: '05.臥室二', study_room: '03.更衣室/書房', bath_1: '07.主臥衛浴', bath_2: '08.公共衛浴', balcony_front: '09.前陽台', balcony_back: '09.後工作陽台' };
+
     const OLD_TO_NEW_ID = { '0-7': '0-11', '0-8': '0-12', '3-6': '3-7', '3-7': '3-8', '3-8': '3-9', '4-8': '4-9', '5-7': '5-8', '5-8': '5-9' };
 
     function tplKeyFromSpaceId(id) {
@@ -1182,7 +1185,7 @@
           delete keep.id; delete keep.name; delete keep.desc; delete keep.trade;
           Object.assign(target, keep);
         });
-        return { ...sp, metricsDef: tpl.metrics, items: fresh };
+        return { ...sp, name: SPACE_NAME_BY_ID[sp.id] || sp.name, metricsDef: tpl.metrics, items: fresh };
       });
       data.schemaVersion = 2;
       return data;
@@ -1544,28 +1547,28 @@
       newSpaces.push(cloneTemplate('living', 'living', hallLabel));
 
       if (p.hasKitchen === 1) {
-        newSpaces.push(cloneTemplate('kitchen', 'kitchen', '廚房空間'));
+        newSpaces.push(cloneTemplate('kitchen', 'kitchen', '06.廚房空間'));
       }
 
-      const roomNames = ['主臥', '臥室一', '臥室二', '臥室三'];
+      const roomNames = ['02.主臥室', '04.臥室一', '05.臥室二', '臥室三'];
       for (let i = 0; i < p.roomCount; i++) {
         newSpaces.push(cloneTemplate('bedroom', `room_${i + 1}`, roomNames[i] || `臥室${i}`));
       }
 
       if (p.hasStudyRoom) {
-        newSpaces.push(cloneTemplate('bedroom', 'study_room', '更衣室/書房'));
+        newSpaces.push(cloneTemplate('bedroom', 'study_room', '03.更衣室/書房'));
       }
 
       for (let b = 0; b < p.bathCount; b++) {
-        const bName = b === 0 ? '主臥衛浴' : (b === 1 ? '公共衛浴' : `衛浴${b + 1}`);
+        const bName = b === 0 ? '07.主臥衛浴' : (b === 1 ? '08.公共衛浴' : `衛浴${b + 1}`);
         newSpaces.push(cloneTemplate('bathroom', `bath_${b + 1}`, bName));
       }
 
       if (p.hasFrontBalcony) {
-        newSpaces.push(cloneTemplate('balcony', 'balcony_front', '前陽台'));
+        newSpaces.push(cloneTemplate('balcony', 'balcony_front', '09.前陽台'));
       }
       if (p.hasBackBalcony) {
-        newSpaces.push(cloneTemplate('balcony', 'balcony_back', '後工作陽台'));
+        newSpaces.push(cloneTemplate('balcony', 'balcony_back', '09.後工作陽台'));
       }
 
       appState.spaces = newSpaces;
@@ -2675,6 +2678,14 @@
 
     let customerSavedState = null;
 
+    function backFromCustomer() {
+      if (appState.currentUser) {
+        goToLayer(0);
+      } else {
+        showEntry();
+      }
+    }
+
     function showEntry() {
       ['layer1', 'layer2', 'layer3', 'layerHome', 'layerCustomer'].forEach(id => {
         const el = document.getElementById(id);
@@ -2695,9 +2706,9 @@
     async function customerSearch(e) {
       e.preventDefault();
       const name = document.getElementById('customerName').value.trim().replace(/[,()%*]/g, '');
-      const phone = document.getElementById('customerPhone').value.trim().replace(/[\s-]/g, '').replace(/[,()%*]/g, '');
+      const phoneDigits = document.getElementById('customerPhone').value.replace(/\D/g, '');
       const box = document.getElementById('customerResults');
-      if (!name || !phone) {
+      if (!name || !phoneDigits) {
         alert('請同時輸入屋主姓名與聯絡電話。');
         return;
       }
@@ -2705,25 +2716,29 @@
       try {
         requireCloud();
         const { data, error } = await sb.from('inspections')
-          .select('report_no, owner_name, project_name, unit_floor, inspect_date')
-          .eq('data->>completed', 'true')
+          .select('report_no, owner_name, owner_phone, project_name, unit_floor, inspect_date, completed:data->>completed')
           .ilike('owner_name', `%${name}%`)
-          .ilike('owner_phone', `%${phone}%`)
           .order('report_no', { ascending: false });
         if (error) throw error;
-        if (data.length === 0) {
-          box.innerHTML = '<p class="text-sm text-slate-500 text-center py-4">查無符合的已完成報告，請確認姓名與電話是否與建檔時相同。</p>';
+        const rows = data.filter(r => String(r.owner_phone || '').replace(/\D/g, '').includes(phoneDigits));
+        if (rows.length === 0) {
+          box.innerHTML = '<p class="text-sm text-slate-500 text-center py-4">查無符合的案件，請確認姓名與電話是否與建檔時相同。</p>';
           return;
         }
-        box.innerHTML = data.map(r => `
+        box.innerHTML = rows.map(r => {
+          const done = String(r.completed) === 'true';
+          return `
           <div class="border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-3">
             <div class="text-sm min-w-0">
               <div class="font-mono font-bold">${r.report_no}</div>
               <div>${r.project_name || '-'} ${r.unit_floor || ''}</div>
               <div class="text-xs text-slate-500">檢驗日期 ${r.inspect_date || '-'}</div>
             </div>
-            <button type="button" onclick="viewCustomerReport('${r.report_no}')" class="bg-[#0f294a] text-white text-xs font-bold px-3 py-2 rounded-lg shrink-0">查看報告</button>
-          </div>`).join('');
+            ${done
+              ? `<button type="button" onclick="viewCustomerReport('${r.report_no}')" class="bg-[#0f294a] text-white text-xs font-bold px-3 py-2 rounded-lg shrink-0">查看報告</button>`
+              : '<span class="text-xs text-amber-700 font-bold shrink-0">尚未完案</span>'}
+          </div>`;
+        }).join('');
       } catch (err) {
         box.innerHTML = `<p class="text-sm text-red-600">查詢失敗：${err.message}</p>`;
       }
