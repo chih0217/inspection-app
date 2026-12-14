@@ -3200,7 +3200,7 @@
               ${pg.map(c => `
                 <div class="break-inside-avoid">
                   <div class="text-[11px] font-bold text-slate-800 mb-0.5">${escAttr(c.caption)}${c.sub ? `｜${escAttr(c.sub)}` : ''}</div>
-                  ${c.photo ? `<img src="${c.photo}" class="w-full h-36 object-cover rounded border" />` : '<div class="w-full h-36 border border-dashed border-slate-300 rounded flex items-center justify-center text-[10px] text-slate-400">現況照片位置</div>'}
+                  ${c.photo ? `<img src="${c.photo}" class="w-full object-cover rounded border" style="aspect-ratio:4/3" />` : '<div class="w-full border border-dashed border-slate-300 rounded flex items-center justify-center text-[10px] text-slate-400" style="aspect-ratio:4/3">現況照片位置</div>'}
                 </div>`).join('')}
             </div>`).join('')}`;
       }).join('');
