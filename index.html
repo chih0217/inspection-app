@@ -348,6 +348,10 @@
             <label class="block text-xs font-bold text-slate-700 mb-1">屋主聯絡電話 <span class="text-red-500">*</span></label>
             <input type="tel" id="ownerPhone" required placeholder="例如：0988123456" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 outline-none focus:border-sky-500" />
           </div>
+              <div>
+                <label class="block text-sm font-bold text-slate-700 mb-1">屋主 E-mail</label>
+                <input type="email" id="ownerEmail" placeholder="例：owner@example.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-sky-500" />
+              </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">建設公司</label>
             <input type="text" id="builderName" placeholder="例如：貓貓建設股份有限公司" class="w-full px-3.5 py-2 rounded-xl border border-slate-300 outline-none focus:border-sky-500" />
@@ -1301,7 +1305,7 @@
     // ---------- 首頁：新案建立 / 舊案查詢 ----------
     function blankProperty() {
       return {
-        reportNo: '', projectName: '', unitFloor: '', ownerName: '', ownerPhone: '',
+        reportNo: '', ownerEmail: '', projectName: '', unitFloor: '', ownerName: '', ownerPhone: '',
         builderName: '', siteStaff: '', inspectDate: new Date().toISOString().slice(0, 10),
         inspectStage: '', grossArea: '', netArea: '',
         roomCount: 2, hallCount: 1, bathCount: 1, hasKitchen: 1,
@@ -1517,6 +1521,7 @@
     }
 
     function restoreFormInputs() {
+      if (document.getElementById('ownerEmail')) document.getElementById('ownerEmail').value = (appState.property && appState.property.ownerEmail) || '';
       const p = appState.property;
       document.getElementById('reportNoDisplay').textContent = p.reportNo || '';
       document.getElementById('projectName').value = p.projectName || '';
@@ -1579,6 +1584,7 @@
         hasBackBalcony: document.getElementById('hasBackBalcony').checked,
         hasStudyRoom: document.getElementById('hasStudyRoom').checked
       };
+      appState.property.ownerEmail = (document.getElementById('ownerEmail') || {}).value || '';
       const oldSpaces = appState.spaces;
       buildSpacesFromProperty();
       mergeSpaces(oldSpaces, appState.spaces);
@@ -2019,7 +2025,44 @@
       return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || window.innerWidth < 768;
     }
 
-    async function downloadReportPdf() {
+    async function sendReportEmail() {
+      const to = (appState.property.ownerEmail || '').trim();
+      if (!to) {
+        alert('請先在「案場與格局建檔」填寫屋主的 E-mail。');
+        return;
+      }
+      if (!appState.completed) {
+        alert('請先按「簽名完案儲存」，完案後才能寄送報告。');
+        return;
+      }
+      try {
+        openReportModal('owner');
+        const pdfBase64 = await downloadReportPdf(true);
+        closeReportModal();
+        if (!pdfBase64) throw new Error('PDF 產生失敗');
+        const res = await fetch(`${SUPABASE_URL}/functions/v1/send-report`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${SUPABASE_ANON_KEY}`,
+            'apikey': SUPABASE_ANON_KEY,
+          },
+          body: JSON.stringify({
+            reportNo: appState.property.reportNo,
+            pdfBase64,
+            filename: `${appState.property.reportNo}_屋主版.pdf`,
+          }),
+        });
+        const out = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
+        alert(`已寄送報告到 ${to}`);
+      } catch (err) {
+        closeReportModal();
+        alert('寄送失敗：' + err.message);
+      }
+    }
+
+    async function downloadReportPdf(returnBase64 = false) {
       if (typeof html2canvas === 'undefined' || !window.jspdf) {
         alert('PDF 元件載入失敗，請確認網路連線後重新整理頁面。');
         return;
@@ -2113,6 +2156,7 @@
           pdf.setFontSize(9);
           pdf.text(String(i), PAGE_W - M, PAGE_H - 4, { align: 'right' });
         }
+        if (returnBase64) return pdf.output('datauristring').split(',')[1];
         pdf.save(fileName);
       } catch (err) {
         console.error(err);
@@ -2703,6 +2747,7 @@
               <button onclick="openReportModal('owner')" class="py-3 rounded-xl bg-[#0f294a] hover:bg-[#1a3f6e] text-white font-bold text-sm shadow">生成屋主完整報告</button>
               <button onclick="openReportModal('builder')" class="py-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm shadow">生成營造廠改善清單</button>
               <button onclick="exportBuilderExcel()" class="py-3 rounded-xl bg-green-700 hover:bg-green-800 text-white font-bold text-sm shadow">營造廠 Excel（清單＋照片）</button>
+              <button onclick="sendReportEmail()" class="py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-sm shadow">寄送 E-mail（屋主版 PDF）</button>
             </div>
             <p class="text-xs text-slate-500 mt-3">完案儲存需要屋主與主要核定人員簽名。報告會自動帶入已儲存的簽名與會勘約定。</p>
           </div>
