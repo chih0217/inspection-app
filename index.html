@@ -455,7 +455,7 @@
     
     <!-- 頂部空間導覽列 -->
     <div id="spaceNavBar" class="bg-white rounded-xl shadow-sm border border-slate-200 p-2 mb-4 no-print sticky z-30" style="top: var(--hdr, 0px);">
-      <div id="spaceTabsContainer" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+      <div id="spaceTabsContainer" class="flex flex-wrap gap-2 flex items-center gap-1.5   pb-1">
         <!-- JS 動態生成空間分頁按鈕 -->
       </div>
     </div>
@@ -625,12 +625,13 @@
           { id: '2-1', name: '房門與五金配件', desc: '門框水平密合、門片外觀、門鎖/門把/鉸鍊/門擋作動', trade: '木作/門扇' },
           { id: '2-2', name: '窗戶噴水測試', desc: '外側灑水15分+熱像儀/水分計掃描窗框角隅與窗台', trade: '鋁窗' },
           { id: '2-3', name: '窗框水平與玻璃厚度', desc: '框體水平垂直、紗窗滑順度、玻璃厚度(mm)與外觀', trade: '鋁窗' },
-          { id: '2-4', name: '冷氣排水管測試', desc: '灌水測試排水順暢度、坡度及管口封閉防護', trade: '給排水' },
-          { id: '2-5', name: '天花板與消防偵煙器', desc: '天花板平整度、水斑水漬、偵煙器與灑水頭位置', trade: '木作/油漆' },
+          { id: '2-4', name: '冷氣排水管測試', desc: '灌水測試排水順暢度、坡度及管口封閉防護', trade: '給排水/機電' },
+          { id: '2-5', name: '天花板與維修孔', desc: '天花板平整度、水斑水漬、維修孔位置', trade: '木作/油漆' },
           { id: '2-6', name: '樑柱牆面泥作與油漆', desc: '空心敲擊、轉角歪斜、油漆裂痕/色差/髒污', trade: '泥作/油漆' },
           { id: '2-7', name: '地坪磁磚/木地板', desc: '空鼓敲擊、平整度、刮痕缺損與踢腳板收邊', trade: '磁磚' },
           { id: '2-8', name: '插座開關與相位極性', desc: '雙切開關功能、插座極性相位', trade: '機電' },
-          { id: '2-9', name: '弱電孔訊號導通', desc: '網路孔與電視孔訊號導通測試', trade: '機電' }
+          { id: '2-9', name: '弱電孔訊號導通', desc: '網路孔與電視孔訊號導通測試', trade: '機電' },
+          { id: '2-10', name: '消防偵煙器與灑水頭', desc: '偵煙器與灑水頭位置、功能測試', trade: '機電' }
         ]
       },
       kitchen: {
@@ -647,7 +648,7 @@
           { id: '3-3', name: '廚具三機外觀與功能', desc: '瓦斯爐/IH爐點火、排油煙機吸力、洗碗/烘碗機作動', trade: '機電/廚具' },
           { id: '3-4', name: '櫥櫃抽屜與檯面外觀', desc: '櫃體門片鉸鍊緩衝、抽屜滑軌、人造石檯面與烤漆玻璃', trade: '木作/廚具' },
           { id: '3-5', name: '水槽給排水與防溢流', desc: '水龍頭冷熱水、水槽蓄水滿溢測試', trade: '給排水' },
-          { id: '3-6', name: '廚房水槽存水彎', desc: '存水彎安裝、接頭與排水管滲漏、排水順暢', trade: '給排水' },
+          { id: '3-6', name: '廚房水槽存水彎', desc: '存水彎安裝、接頭與排水管滲漏、排水順暢', trade: '給排水/機電' },
           { id: '3-7', name: '矽利康與收邊品質', desc: '檯面靠牆、水槽周邊矽利康施打平整度與防霉收邊', trade: '泥作/油漆' },
           { id: '3-8', name: '壁地磚與管道間檢查', desc: '壁地磚空鼓裂痕、油漆平整度、排油煙管穿牆密閉性', trade: '磁磚' },
           { id: '3-9', name: '專用迴路插座檢測', desc: '冰箱、電器櫃專用插座極性相位與漏電斷路器連動', trade: '機電' }
@@ -660,7 +661,7 @@
           { key: 'slope', label: '地坪坡度', placeholder: '順暢無積水' },
           ],
         items: [
-          { id: '4-1', name: '地面排水管內視鏡', desc: '落水頭內視鏡探勘（確認無水泥塊、淤積或管壁破損）', trade: '給排水' },
+          { id: '4-1', name: '地面排水管內視鏡', desc: '落水頭內視鏡探勘（確認無水泥塊、淤積或管壁破損）', trade: '給排水/機電' },
           { id: '4-2', name: '窗戶噴水測試', desc: '衛浴窗戶噴水測試，確認窗框角隅與窗台無滲漏', trade: '鋁窗' },
           { id: '4-3', name: '暖風機與抽風機', desc: '暖風機／抽風機吸力與逆止閥', trade: '機電' },
           { id: '4-4', name: '壁地磚外觀及施工檢測', desc: '壁磚與地磚龜裂、刮痕、缺損、填縫品質與施工平整度', trade: '磁磚' },
@@ -680,11 +681,11 @@
           { key: 'waterTight', label: '門框水密', placeholder: '正常' }
         ],
         items: [
-          { id: '5-1', name: '地面排水管內視鏡', desc: '陽台落水頭內視鏡檢查(無泥沙堵塞或管線脫落)', trade: '給排水' },
+          { id: '5-1', name: '地面排水管內視鏡', desc: '陽台落水頭內視鏡檢查(無泥沙堵塞或管線脫落)', trade: '給排水/機電' },
           { id: '5-2', name: '地面放水與洩水坡度', desc: '陽台地面放水測試，確認排水順暢不積水、不倒灌', trade: '泥作/磁磚' },
           { id: '5-3', name: '三合一通風門總檢', desc: '門框水平密合、門檻收邊、門鎖鉸鍊、玻璃厚度(mm)', trade: '鋁窗' },
           { id: '5-4', name: '紗門與矽利康收邊', desc: '三合一門紗網密合度、外框四周防水矽利康施打品質', trade: '鋁窗' },
-          { id: '5-5', name: '冷氣排水與瓦斯穿牆', desc: '冷氣排水管測試、瓦斯管穿牆套管位置與防漏密封', trade: '給排水' },
+          { id: '5-5', name: '冷氣排水與瓦斯穿牆', desc: '冷氣排水管測試、瓦斯管穿牆套管位置與防漏密封', trade: '給排水/機電' },
           { id: '5-6', name: '水龍頭與洗衣機給排水', desc: '陽台水龍頭水壓與排水順暢度、防水插座相位與防護蓋', trade: '給排水/機電' },
           { id: '5-7', name: '洗衣機排水存水彎', desc: '洗衣機排水存水彎安裝與接縫防漏', trade: '給排水' },
           { id: '5-8', name: '曬衣架/欄杆/燈具', desc: '電動或手搖曬衣架升降功能、欄杆穩固度、防水燈罩', trade: '機電/鐵件' },
@@ -1204,24 +1205,34 @@
     function migrateCaseData(data) {
       if (!data || !Array.isArray(data.spaces)) return data;
       const v = data.schemaVersion || 1;
-      if (v >= 3) return data;
-      data.spaces = data.spaces.map(sp => {
-        const tpl = TEMPLATE_DB[tplKeyFromSpaceId(sp.id)];
-        if (!tpl) return sp;
-        const fresh = tpl.items.map(it => ({ ...it, status: 'pass', location: '', note: '', photoBefore: '', photoAfter: '', recheckDate: '' }));
-        (sp.items || []).forEach(old => {
-          let nid = old.id;
-          if (v < 2) nid = OLD_TO_NEW_ID[nid] || nid;
-          if (v < 3) nid = V2_TO_V3_ID[nid] || nid;
-          const target = fresh.find(it => it.id === nid);
-          if (!target) return;
-          const keep = { ...old };
-          delete keep.id; delete keep.name; delete keep.desc; delete keep.trade;
-          Object.assign(target, keep);
+      if (v < 3) {
+        data.spaces = data.spaces.map(sp => {
+          const tpl = TEMPLATE_DB[tplKeyFromSpaceId(sp.id)];
+          if (!tpl) return sp;
+          const fresh = tpl.items.map(it => ({ ...it, status: 'pass', location: '', note: '', photoBefore: '', photoAfter: '', recheckDate: '' }));
+          (sp.items || []).forEach(old => {
+            let nid = old.id;
+            if (v < 2) nid = OLD_TO_NEW_ID[nid] || nid;
+            if (v < 3) nid = V2_TO_V3_ID[nid] || nid;
+            const target = fresh.find(it => it.id === nid);
+            if (!target) return;
+            const keep = { ...old };
+            delete keep.id; delete keep.name; delete keep.desc; delete keep.trade;
+            Object.assign(target, keep);
+          });
+          return { ...sp, metricsDef: tpl.metrics, items: fresh };
         });
-        return { ...sp, metricsDef: tpl.metrics, items: fresh };
+        data.spaces = arrangeSpaces(data.spaces, data.property || {});
+      }
+      data.spaces.forEach(sp => {
+        const tpl = TEMPLATE_DB[tplKeyFromSpaceId(sp.id)];
+        if (!tpl) return;
+        tpl.items.forEach(t => {
+          if (!sp.items.find(it => it.id === t.id)) {
+            sp.items.push({ ...t, status: 'pass', location: '', note: '', photoBefore: '', photoAfter: '', recheckDate: '' });
+          }
+        });
       });
-      data.spaces = arrangeSpaces(data.spaces, data.property || {});
       data.schemaVersion = 3;
       return data;
     }
@@ -1754,7 +1765,7 @@
       '0-1': 'contract', '0-2': 'contract', '0-3': 'contract', '0-4': 'elec', '0-5': 'elec',
       '0-6': 'weak', '0-7': 'weak', '0-8': 'weak', '0-9': 'weak', '0-10': 'weak', '0-11': 'plumb', '0-12': 'plumb',
       '1-1': 'door', '1-2': 'elec', '1-3': 'window', '1-4': 'window', '1-5': 'plaster', '1-6': 'plaster', '1-7': 'tile', '1-8': 'elec', '1-9': 'weak',
-      '2-1': 'door', '2-2': 'window', '2-3': 'window', '2-4': 'plumb', '2-5': 'plaster', '2-6': 'plaster', '2-7': 'tile', '2-8': 'elec', '2-9': 'weak',
+      '2-1': 'door', '2-2': 'window', '2-3': 'window', '2-4': 'plumb', '2-5': 'plaster', '2-6': 'plaster', '2-7': 'tile', '2-8': 'elec', '2-9': 'weak', '2-10': 'elec',
       '3-1': 'window', '3-2': 'elec', '3-3': 'elec', '3-4': 'wood', '3-5': 'plumb', '3-6': 'plumb', '3-7': 'plaster', '3-8': 'tile', '3-9': 'elec',
       '4-1': 'plumb', '4-2': 'window', '4-3': 'elec', '4-4': 'tile', '4-5': 'tile', '4-6': 'window', '4-7': 'tile', '4-8': 'plumb', '4-9': 'plumb', '4-10': 'plumb',
       '5-1': 'plumb', '5-2': 'tile', '5-3': 'door', '5-4': 'window', '5-5': 'plumb', '5-6': 'plumb', '5-7': 'plumb', '5-8': 'metal', '5-9': 'tile'
@@ -2197,8 +2208,10 @@
                 '水分計-噴水後(窗框左)', '水分計-噴水後(窗框右)', '熱像儀-噴水後(窗框左)', '熱像儀-噴水後(窗框右)']
           .map(label => ({ label, photo: '', note: '' }));
       }
+      if (item.name.includes('車位丈量')) return ['長', '寬', '淨高'].map(label => ({ label, photo: '', note: '' }));
+      if (item.name.includes('弱電孔訊號導通')) return ['網路', '電視', '電話'].map(label => ({ label, photo: '', note: '' }));
       const list = [{ label: '現況', photo: '', note: '' }];
-      if (/玻璃厚度/.test(item.desc || '')) list.push({ kind: 'glass', label: '玻璃厚度', photo: '', thickness: '', note: '' });
+      if (/玻璃厚度/.test(item.desc || '')) list.push({ label: '玻璃', photo: '', note: '' });
       return list;
     }
 
@@ -2219,24 +2232,11 @@
     function evidenceEditorHtml(spaceIdx, itemIdx, item) {
       ensureEvidence(item);
       const cards = item.evidence.map((ev, k) => {
-        if (ev.kind === 'glass') {
-          return `
-            <div class="w-full bg-white border border-teal-300 rounded-lg p-2 flex gap-3 items-start">
-              ${evidenceSlot(spaceIdx, itemIdx, k, ev.photo)}
-              <div class="flex-1 min-w-0">
-                <table class="w-full text-xs border-collapse">
-                  <tr class="bg-sky-600 text-white"><th class="p-1 font-bold w-1/2">玻璃厚度</th><th class="p-1 font-bold">現況</th></tr>
-                  <tr><td class="p-1 border border-slate-300"><input type="number" value="${ev.thickness || ''}" placeholder="mm" onchange="updateEvidence(${spaceIdx}, ${itemIdx}, ${k}, 'thickness', this.value)" class="w-full text-xs px-1 py-1 outline-none" /></td>
-                      <td class="p-1 border border-slate-300"><input type="text" value="${escAttr(ev.note)}" placeholder="現況" onchange="updateEvidence(${spaceIdx}, ${itemIdx}, ${k}, 'note', this.value)" class="w-full text-xs px-1 py-1 outline-none" /></td></tr>
-                </table>
-              </div>
-            </div>`;
-        }
         return `
           <div class="w-36 shrink-0 relative">
             ${ev.added ? `<button type="button" onclick="removeEvidence(${spaceIdx}, ${itemIdx}, ${k})" class="absolute -top-2 -right-2 z-10 w-5 h-5 rounded-full bg-white border border-slate-400 text-slate-500 text-xs leading-none">×</button>` : ''}
             ${evidenceSlot(spaceIdx, itemIdx, k, ev.photo)}
-            <input type="text" value="${escAttr(ev.label)}" placeholder="照片說明" onchange="updateEvidence(${spaceIdx}, ${itemIdx}, ${k}, 'label', this.value)" class="mt-1 w-full text-[11px] px-2 py-1 rounded border border-slate-300 outline-none" />
+            <input type="text" value="${escAttr(ev.label === '現況' || ev.label === '補充照片' ? '' : ev.label)}" placeholder="現況" onchange="updateEvidence(${spaceIdx}, ${itemIdx}, ${k}, 'label', this.value)" class="mt-1 w-full text-[11px] px-2 py-1 rounded border border-slate-300 outline-none" />
             <input type="text" value="${escAttr(ev.note)}" placeholder="補充" onchange="updateEvidence(${spaceIdx}, ${itemIdx}, ${k}, 'note', this.value)" class="mt-1 w-full text-[11px] px-2 py-1 rounded border border-slate-300 outline-none" />
           </div>`;
       }).join('');
@@ -2288,8 +2288,18 @@
       return `<div class="grid grid-cols-2 gap-2">${shown.map(ev => `
         <div>
           <img src="${ev.photo}" class="w-full h-28 object-cover rounded border" />
-          <div class="text-[10px] text-slate-600 mt-0.5">${ev.kind === 'glass' ? `玻璃厚度 ${ev.thickness || '-'} mm` : escAttr(ev.label)}${ev.note ? '｜' + escAttr(ev.note) : ''}</div>
+          <div class="text-[10px] text-slate-600 mt-0.5">${escAttr(ev.label === '現況' ? '' : ev.label)}${ev.note ? '｜' + escAttr(ev.note) : ''}</div>
         </div>`).join('')}</div>`;
+    }
+
+    function curRecordHtml(spaceIdx, itemIdx, item) {
+      if (item.name.includes('車位丈量')) return '';
+      return `<div class="mt-2">
+                <label class="block text-[11px] font-bold text-slate-600 mb-0.5">現況記錄</label>
+                <input type="text" value="${escAttr(item.current)}" placeholder="例：牆面平整、無異常；或實測數值"
+                  onchange="updateItemField(${spaceIdx}, ${itemIdx}, 'current', this.value)"
+                  class="w-full text-xs px-2.5 py-1.5 rounded border border-slate-300 outline-none" />
+              </div>`;
     }
 
     function itemDisplayId(sp, it) {
@@ -2412,14 +2422,10 @@
                 <span class="text-xs font-mono font-bold text-slate-400">${itemDisplayId(space, item)}</span>
                 <span class="font-bold text-sm text-slate-800">${item.name}</span>
                 <span class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">${item.trade}</span>
+                ${/玻璃厚度/.test(item.desc || '') ? `<div class="ml-auto flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-lg border border-slate-200"><label class="text-xs font-bold text-slate-600 whitespace-nowrap">玻璃厚度 (mm)：</label><input type="number" value="${item.glass || ''}" onchange="updateItemField(${spaceIdx}, ${itemIdx}, 'glass', this.value)" class="w-20 text-xs font-bold text-[#0f294a] bg-white px-2 py-1 rounded border border-slate-300 outline-none" /></div>` : ''}
               </div>
               <p class="text-xs text-slate-500 mt-1">${item.desc}</p>
-              <div class="mt-2">
-                <label class="block text-[11px] font-bold text-slate-600 mb-0.5">現況記錄</label>
-                <input type="text" value="${escAttr(item.current)}" placeholder="例：牆面平整、無異常；或實測數值"
-                  onchange="updateItemField(${spaceIdx}, ${itemIdx}, 'current', this.value)"
-                  class="w-full text-xs px-2.5 py-1.5 rounded border border-slate-300 outline-none" />
-              </div>
+              ${curRecordHtml(spaceIdx, itemIdx, item)}
               <div class="mt-2">${evidenceEditorHtml(spaceIdx, itemIdx, item)}</div>
               ${editor}
             </td>
@@ -2434,7 +2440,7 @@
 
       const seqOrder = space.items.map((_, i) => i).sort((a, b) => parseInt(space.items[a].id.split('-')[1], 10) - parseInt(space.items[b].id.split('-')[1], 10));
       const indexHtml = seqOrder.map(i => `<button type="button" onclick="jumpToItem(${i})" title="${escAttr(space.items[i].name)}" class="w-16 h-16 rounded-lg bg-white border border-slate-300 shadow-sm hover:bg-sky-50 flex flex-col items-center justify-center leading-tight"><span class="font-mono font-bold text-[11px] text-slate-700">${itemDisplayId(space, space.items[i])}</span><span class="text-[10px] text-slate-500 mt-0.5">${escAttr(space.items[i].name.slice(0, 5))}</span></button>`).join('');
-      const panoRowHtml = `
+      const panoRowHtml = space.id === 'system00' ? '' : `
           <tr class="bg-violet-50/50 border-b border-slate-200 align-top">
             <td class="p-3" colspan="2">
               <div class="flex flex-wrap items-start gap-4">
@@ -3154,7 +3160,7 @@
             <tr class="break-inside-avoid">
               <td class="border border-slate-400 px-2 py-1 align-top"><span class="font-mono text-[11px] text-slate-500">${it.id}</span><br/><span class="font-bold">${it.name}</span></td>
               <td class="border border-slate-400 px-2 py-1 align-top">${subs}</td>
-              <td class="border border-slate-400 px-2 py-1 align-top">${it.current || '＿＿＿＿'}</td>
+              <td class="border border-slate-400 px-2 py-1 align-top">${it.current || '＿＿＿＿'}${it.glass ? `｜玻璃厚度 ${it.glass} mm` : ''}</td>
               <td class="border border-slate-400 px-2 py-1 align-top text-center whitespace-nowrap">${judgeHtml(it.status)}</td>
             </tr>`;
         }).join('');
