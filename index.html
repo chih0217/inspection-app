@@ -1487,6 +1487,7 @@
       }
 
       ['layerEntry', 'layerCustomer'].forEach(id => document.getElementById(id).classList.add('hidden'));
+      alignStepBar();
       if (layerNum === 4) appState.activeSpaceId = 'SIGN';
       if ((layerNum === 3 || layerNum === 4) && appState.activeSpaceId === 'SIGN' && layerNum === 3) appState.activeSpaceId = appState.spaces[0] ? appState.spaces[0].id : null;
       if (layerNum === 3 || layerNum === 4) renderLayer3();
@@ -1718,6 +1719,7 @@
       `;
 
       tabsContainer.innerHTML = tabsHtml;
+      layoutTabRows(tabsContainer);
 
       if (isList) {
         renderDefectSummaryView(allDefects);
@@ -2300,6 +2302,37 @@
                   onchange="updateItemField(${spaceIdx}, ${itemIdx}, 'current', this.value)"
                   class="w-full text-xs px-2.5 py-1.5 rounded border border-slate-300 outline-none" />
               </div>`;
+    }
+
+    // 空間列分成兩列、各列可左右滑動；兩列的數量盡量平均
+    function layoutTabRows(container) {
+      const kids = [...container.children];
+      const tail = kids.filter(k => (k.getAttribute('onclick') || '').includes('DEFECT_LIST'));
+      const spaces = kids.filter(k => !tail.includes(k));
+      const all = [...spaces, ...tail];
+      const mid = Math.ceil(all.length / 2);
+      const rows = [all.slice(0, mid), all.slice(mid)];
+      container.className = 'flex flex-col gap-2 w-full';
+      container.innerHTML = '';
+      rows.forEach(r => {
+        const row = document.createElement('div');
+        row.className = 'flex gap-2 overflow-x-auto no-scrollbar pb-1';
+        r.forEach(el => { el.classList.add('shrink-0'); row.appendChild(el); });
+        container.appendChild(row);
+      });
+    }
+
+    // 頂部四個步驟平均分配寬度
+    function alignStepBar() {
+      const steps = [1, 2, 3, 4].map(n => document.getElementById(`step${n}Tab`)).filter(Boolean);
+      if (steps.length !== 4) return;
+      const bar = steps[0].parentElement;
+      if (steps.some(s => s.parentElement !== bar)) return;
+      bar.style.display = 'grid';
+      bar.style.gridTemplateColumns = 'repeat(4, minmax(0, 1fr))';
+      bar.style.gap = '6px';
+      [...bar.children].forEach(c => { if (!steps.includes(c)) c.style.display = 'none'; });
+      steps.forEach(s => { s.style.justifyContent = 'center'; s.style.minWidth = '0'; });
     }
 
     function itemDisplayId(sp, it) {
@@ -3344,6 +3377,7 @@
     // =========================================================================
     // 6. 啟動：初始化本機資料庫並載入人員與案件資料
     // =========================================================================
+    window.addEventListener('load', alignStepBar);
     window.addEventListener('pagehide', () => { if (appState.currentUser && appState.spaces.length) saveCaseToCloud(); });
 
     document.addEventListener('DOMContentLoaded', async () => {
