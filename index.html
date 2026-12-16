@@ -64,7 +64,7 @@
       #reportPrintArea.report-stack img { max-width: 100%; height: auto !important; }
       #reportPrintArea.report-stack [class*="w-72"], #reportPrintArea.report-stack [class*="w-44"],
       #reportPrintArea.report-stack [class*="w-48"], #reportPrintArea.report-stack [class*="w-32"] { width: auto !important; }
-      header.sticky { position: sticky !important; top: 0 !important; z-index: 40; }
+      header.sticky { position: relative !important; }
       #spaceNavBar { position: sticky !important; top: var(--hdr, 0px) !important; z-index: 30; }
       .mobile-stack table, .mobile-stack thead, .mobile-stack tbody,
       .mobile-stack tr, .mobile-stack td, .mobile-stack th {
@@ -1494,6 +1494,7 @@
 
       ['layerEntry', 'layerCustomer'].forEach(id => document.getElementById(id).classList.add('hidden'));
       alignStepBar();
+      arrangeMobileBars();
       if (layerNum === 4) appState.activeSpaceId = 'SIGN';
       if ((layerNum === 3 || layerNum === 4) && appState.activeSpaceId === 'SIGN' && layerNum === 3) appState.activeSpaceId = appState.spaces[0] ? appState.spaces[0].id : null;
       if (layerNum === 3 || layerNum === 4) renderLayer3();
@@ -2443,6 +2444,27 @@
       return `<div class="md:w-64 md:shrink-0 mt-2 md:mt-0 text-[11px] leading-relaxed bg-emerald-50 border border-emerald-200 rounded-lg p-2 self-start"><div class="font-bold text-emerald-800 mb-1">合格標準</div>${STD[item.id].std}</div>`;
     }
 
+    const GENERIC_PASS_TEXTS = [
+      '灑水測試 15 分鐘後，窗框／牆面外觀無滲水痕跡，試水前後水分計與熱像儀量測數值無異常變化，當下未見滲漏。',
+      '打診棒敲擊測試聲響扎實，未見空心鼓起或鬆動脫落情形，現場檢視結果正常。',
+      '實測尺寸、點位配置與設備廠牌型號與圖說／合約核對相符。',
+      '啟閉、上鎖、電源、出水、排水運作正常，表面無明顯刮痕、髒污或變形，功能測試結果正常。',
+      '現場檢視與測試結果正常，未見明顯缺失，符合現況檢驗標準。'
+    ];
+    function isAutoText(t) {
+      if (!t) return true;
+      if (GENERIC_PASS_TEXTS.includes(t)) return true;
+      if (Object.values(STD).some(x => x.std === t)) return true;
+      return Object.values(TEMPLATE_DB).some(tp => tp.items.some(it => it.desc === t));
+    }
+    // 現況紀錄顯示：合格時一律為該項目的合格標準（舊的預設文字會被取代）
+    function curDisplay(item) {
+      if (item.status === 'fail') return item.current || '';
+      const t = (item.current || '').trim();
+      if (!t || isAutoText(t)) return passSentence(item);
+      return item.current;
+    }
+
     // 合格時預設的現況紀錄（依項目性質選用）
     function passSentence(item) {
       if (STD[item.id]) return STD[item.id].std;
@@ -2465,14 +2487,14 @@
 
     function reportCurrentText(it) {
       if (it.status === 'fail') return defectSummaryHtml(it);
-      return (it.current && String(it.current).trim()) ? it.current : passSentence(it);
+      return curDisplay(it);
     }
 
     function curRecordHtml(spaceIdx, itemIdx, item) {
       if (item.name.includes('車位丈量')) return '';
       return `<div class="mt-2">
                 <label class="block text-[11px] font-bold text-slate-600 mb-0.5">現況記錄</label>
-                <input type="text" value="${escAttr(item.current || (item.status !== 'fail' ? passSentence(item) : ''))}" placeholder="例：牆面平整、無異常；或實測數值"
+                <input type="text" value="${escAttr(curDisplay(item))}" placeholder="例：牆面平整、無異常；或實測數值"
                   onchange="updateItemField(${spaceIdx}, ${itemIdx}, 'current', this.value)"
                   class="w-full text-xs px-2.5 py-1.5 rounded border border-slate-300 outline-none" />
               </div>`;
@@ -2504,6 +2526,28 @@
     }
 
     // 頂部四個步驟平均分配寬度
+    // 手機版：步驟列移到最上方固定；標題列（登入資訊）不固定
+    function arrangeMobileBars() {
+      const first = document.getElementById('step1Tab');
+      if (!first) return;
+      const bar = first.parentElement;
+      if (!bar._homeParent) bar._homeParent = bar.parentElement;
+      if (window.matchMedia('(max-width: 640px)').matches) {
+        if (bar.parentElement !== document.body) document.body.insertBefore(bar, document.body.firstChild);
+        bar.style.position = 'sticky';
+        bar.style.top = '0';
+        bar.style.zIndex = '45';
+        bar.style.background = '#0f294a';
+      } else {
+        if (bar.parentElement !== bar._homeParent) bar._homeParent.appendChild(bar);
+        bar.style.position = '';
+        bar.style.top = '';
+        bar.style.zIndex = '';
+        bar.style.background = '';
+      }
+      syncHeaderHeight();
+    }
+
     function alignStepBar() {
       syncHeaderHeight();
       const steps = [1, 2, 3, 4].map(n => document.getElementById(`step${n}Tab`)).filter(Boolean);
@@ -2539,9 +2583,10 @@
     }
     function jumpToItem(i) {
       const el = document.getElementById(`item-${i}`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      if (!el) return;
+      const bars = parseFloat(document.documentElement.style.getPropertyValue('--bars-h')) || 0;
+      window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - bars - 8, behavior: 'smooth' });
     }
-
     function renderSpaceInspectionTable() {
       const workspace = document.getElementById('inspectionWorkspace');
       const spaceIdx = appState.spaces.findIndex(s => s.id === appState.activeSpaceId);
@@ -2700,7 +2745,7 @@
             <tbody>${panoRowHtml}${rowsHtml}</tbody>
           </table>
         </div>
-        <aside class="w-16 shrink-0 sticky top-24 self-start space-y-2 max-h-[75vh] overflow-y-auto">${indexHtml}</aside>
+        <aside style="top: calc(var(--bars-h, 96px) + 8px)" class="w-16 shrink-0 sticky self-start space-y-2 max-h-[75vh] overflow-y-auto">${indexHtml}</aside>
         </div>`;
       if (window.lucide) lucide.createIcons();
     }
@@ -3582,7 +3627,8 @@
     // =========================================================================
     // 6. 啟動：初始化本機資料庫並載入人員與案件資料
     // =========================================================================
-    window.addEventListener('load', alignStepBar);
+    window.addEventListener('load', () => { alignStepBar(); arrangeMobileBars(); });
+    window.matchMedia('(max-width: 640px)').addEventListener('change', arrangeMobileBars);
     window.addEventListener('pagehide', () => { if (appState.currentUser && appState.spaces.length) saveCaseToCloud(); });
 
     document.addEventListener('DOMContentLoaded', async () => {
@@ -3612,8 +3658,13 @@
       if (window.lucide) lucide.createIcons();
     });
     function syncHeaderHeight() {
-      const h = document.querySelector('header');
-      if (h) document.documentElement.style.setProperty('--hdr', h.offsetHeight + 'px');
+      const first = document.getElementById('step1Tab');
+      const bar = first ? first.parentElement : null;
+      const header = document.querySelector('header');
+      const stepH = (bar && bar.parentElement === document.body) ? bar.offsetHeight : (header ? header.offsetHeight : 0);
+      const nav = document.getElementById('spaceNavBar');
+      document.documentElement.style.setProperty('--hdr', stepH + 'px');
+      document.documentElement.style.setProperty('--bars-h', (stepH + (nav ? nav.offsetHeight : 0)) + 'px');
     }
     window.addEventListener('resize', syncHeaderHeight);
     window.addEventListener('load', syncHeaderHeight);
