@@ -2459,25 +2459,22 @@
       const all = [...spaces, ...tail];
       const mid = Math.ceil(all.length / 2);
       const parts = [all.slice(0, mid), all.slice(mid)];
-      container.className = 'flex flex-col gap-2 w-full';
+      container.className = 'w-full';
       container.innerHTML = '';
-      const rowEls = parts.map(part => {
+      // 兩列放在同一個可捲動的容器中，左右滑動時兩列一起移動
+      const scroller = document.createElement('div');
+      scroller.className = 'overflow-x-auto no-scrollbar pb-1';
+      const inner = document.createElement('div');
+      inner.className = 'flex flex-col gap-2 w-max min-w-full';
+      parts.forEach(part => {
         const row = document.createElement('div');
-        row.className = 'flex gap-2 overflow-x-auto no-scrollbar pb-1';
+        row.className = 'flex gap-2 w-max';
         part.forEach(el => { el.classList.add('shrink-0'); row.appendChild(el); });
-        container.appendChild(row);
-        return row;
+        inner.appendChild(row);
       });
-      // 兩列一起左右滑動
-      let syncing = false;
-      rowEls.forEach(row => row.addEventListener('scroll', () => {
-        if (syncing) return;
-        syncing = true;
-        rowEls.forEach(other => { if (other !== row) other.scrollLeft = row.scrollLeft; });
-        syncing = false;
-      }));
+      scroller.appendChild(inner);
+      container.appendChild(scroller);
     }
-
 
     // 頂部四個步驟平均分配寬度
     function alignStepBar() {
