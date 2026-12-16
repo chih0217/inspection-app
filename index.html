@@ -2607,7 +2607,7 @@
           ${opts.map(o => `<option value="${o}" ${o === cur ? 'selected' : ''}>${o}</option>`).join('')}
         </select>`;
 
-      const order = space.items.map((_, i) => i).sort((a, b) => (GROUP_ORDER[groupOf(space.items[a])] - GROUP_ORDER[groupOf(space.items[b])]) || (a - b));
+      const order = space.items.map((_, i) => i).sort((a, b) => parseInt(space.items[a].id.split('-')[1], 10) - parseInt(space.items[b].id.split('-')[1], 10));
         const rowsHtml = order.map(itemIdx => {
           const item = space.items[itemIdx];
         const isFail = item.status === 'fail';
