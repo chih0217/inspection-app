@@ -64,8 +64,8 @@
       #reportPrintArea.report-stack img { max-width: 100%; height: auto !important; }
       #reportPrintArea.report-stack [class*="w-72"], #reportPrintArea.report-stack [class*="w-44"],
       #reportPrintArea.report-stack [class*="w-48"], #reportPrintArea.report-stack [class*="w-32"] { width: auto !important; }
-      header.sticky { position: relative !important; }
-      #spaceNavBar { position: sticky !important; top: 0 !important; z-index: 30; }
+      header.sticky { position: sticky !important; top: 0 !important; z-index: 40; }
+      #spaceNavBar { position: sticky !important; top: var(--hdr, 0px) !important; z-index: 30; }
       .mobile-stack table, .mobile-stack thead, .mobile-stack tbody,
       .mobile-stack tr, .mobile-stack td, .mobile-stack th {
         display: block !important;
@@ -1191,6 +1191,7 @@
       one('balcony_front').forEach(s => list.push([s, '前陽台']));
       one('balcony_back').forEach(s => list.push([s, '工作陽台']));
       list.forEach(([s, label], i) => { s.name = `${String(i).padStart(2, '0')}.${label}`; });
+      list.forEach(([s]) => s.items.forEach(it => { if (!it.status) it.status = 'pass'; }));
       return list.map(([s]) => s);
     }
 
@@ -1237,6 +1238,7 @@
           }
         });
       });
+      data.spaces.forEach(sp => sp.items.forEach(it => { if (!it.status) it.status = 'pass'; }));
       data.schemaVersion = 3;
       return data;
     }
@@ -2441,11 +2443,35 @@
       return `<div class="md:w-64 md:shrink-0 mt-2 md:mt-0 text-[11px] leading-relaxed bg-emerald-50 border border-emerald-200 rounded-lg p-2 self-start"><div class="font-bold text-emerald-800 mb-1">合格標準</div>${STD[item.id].std}</div>`;
     }
 
+    // 合格時預設的現況紀錄（依項目性質選用）
+    function passSentence(item) {
+      const n = item.name || '';
+      if (/噴水/.test(n)) return '灑水測試 15 分鐘後，窗框／牆面外觀無滲水痕跡，試水前後水分計與熱像儀量測數值無異常變化，當下未見滲漏。';
+      if (/磁磚|磚|粉刷|牆面|地坪|樑柱|天花|地板/.test(n)) return '打診棒敲擊測試聲響扎實，未見空心鼓起或鬆動脫落情形，現場檢視結果正常。';
+      if (/合約|圖說|圖面|尺寸|車位|建材|竣工|丈量/.test(n)) return '實測尺寸、點位配置與設備廠牌型號與圖說／合約核對相符。';
+      if (/門|窗|五金|插座|開關|龍頭|馬桶|排水|水槽|風機|電|弱電|對講|瓦斯|偵|曬衣|燈|排油煙|廚具|浴|淋|存水|冷氣|給水|防水|消防/.test(n)) return '啟閉、上鎖、電源、出水、排水運作正常，表面無明顯刮痕、髒污或變形，功能測試結果正常。';
+      return '現場檢視與測試結果正常，未見明顯缺失，符合現況檢驗標準。';
+    }
+
+    // 缺失時，現況紀錄改顯示缺失描述與處置
+    function defectSummaryHtml(it) {
+      ensureDefectModel(it);
+      if (it.defectCount > PANORAMA_THRESHOLD) {
+        return `全景（共 ${it.defectCount} 處）<br/>` + it.locations.map((l, i) => `${i + 1}. ${locText(l)}｜${condText(l)}｜建議：${sugText(l)}`).join('<br/>');
+      }
+      return it.locations.map((l, i) => `第 ${i + 1} 處：${locText(l)}｜${condText(l)}｜建議：${sugText(l)}`).join('<br/>');
+    }
+
+    function reportCurrentText(it) {
+      if (it.status === 'fail') return defectSummaryHtml(it);
+      return (it.current && String(it.current).trim()) ? it.current : passSentence(it);
+    }
+
     function curRecordHtml(spaceIdx, itemIdx, item) {
       if (item.name.includes('車位丈量')) return '';
       return `<div class="mt-2">
                 <label class="block text-[11px] font-bold text-slate-600 mb-0.5">現況記錄</label>
-                <input type="text" value="${escAttr(item.current)}" placeholder="例：牆面平整、無異常；或實測數值"
+                <input type="text" value="${escAttr(item.current || (item.status !== 'fail' ? passSentence(item) : ''))}" placeholder="例：牆面平整、無異常；或實測數值"
                   onchange="updateItemField(${spaceIdx}, ${itemIdx}, 'current', this.value)"
                   class="w-full text-xs px-2.5 py-1.5 rounded border border-slate-300 outline-none" />
               </div>`;
@@ -2478,6 +2504,7 @@
 
     // 頂部四個步驟平均分配寬度
     function alignStepBar() {
+      syncHeaderHeight();
       const steps = [1, 2, 3, 4].map(n => document.getElementById(`step${n}Tab`)).filter(Boolean);
       if (steps.length !== 4) return;
       const bar = steps[0].parentElement;
@@ -2953,6 +2980,7 @@
     function setItemStatus(spaceIdx, itemIdx, status) {
       const item = appState.spaces[spaceIdx].items[itemIdx];
       item.status = status;
+      if (status === 'fail') item.current = '';
       ensureDefectModel(item);
       renderLayer3();
       saveStateToLocal();
@@ -3367,9 +3395,9 @@
           const subs = it.desc || '—';
           return `
             <tr class="break-inside-avoid">
-              <td class="border border-slate-400 px-2 py-1 align-top"><span class="font-mono text-[11px] text-slate-500">${it.id}</span><br/><span class="font-bold">${it.name}</span></td>
+              <td class="border border-slate-400 px-2 py-1 align-top"><span class="font-mono text-[11px] text-slate-500">${itemDisplayId(sp, it)}</span><br/><span class="font-bold">${it.name}</span></td>
               <td class="border border-slate-400 px-2 py-1 align-top">${subs}</td>
-              <td class="border border-slate-400 px-2 py-1 align-top">${it.current || '＿＿＿＿'}${it.glass ? `｜玻璃厚度 ${it.glass} mm` : ''}</td>
+              <td class="border border-slate-400 px-2 py-1 align-top">${reportCurrentText(it)}${it.glass ? `｜玻璃厚度 ${it.glass} mm` : ''}</td>
               <td class="border border-slate-400 px-2 py-1 align-top text-center whitespace-nowrap">${judgeHtml(it.status)}</td>
             </tr>`;
         }).join('');
