@@ -2445,6 +2445,7 @@
 
     // 合格時預設的現況紀錄（依項目性質選用）
     function passSentence(item) {
+      if (STD[item.id]) return STD[item.id].std;
       const n = item.name || '';
       if (/噴水/.test(n)) return '灑水測試 15 分鐘後，窗框／牆面外觀無滲水痕跡，試水前後水分計與熱像儀量測數值無異常變化，當下未見滲漏。';
       if (/磁磚|磚|粉刷|牆面|地坪|樑柱|天花|地板/.test(n)) return '打診棒敲擊測試聲響扎實，未見空心鼓起或鬆動脫落情形，現場檢視結果正常。';
