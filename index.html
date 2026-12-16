@@ -2562,10 +2562,17 @@
     }
 
     function itemFillState(item) {
-      const hasText = !!(item.current && String(item.current).trim());
       const hasPhoto = !!item.currentPhoto
         || (item.evidence || []).some(ev => ev.photo)
         || (item.locations || []).some(l => l.photoBefore || l.photoAfter);
+      const userText = !!(item.current && String(item.current).trim() && !isAutoText(String(item.current).trim()));
+      if (item.status !== 'fail') {
+        // 合格：現況紀錄已內建，只要拍照即完成
+        if (hasPhoto) return 'done';
+        return userText ? 'partial' : 'empty';
+      }
+      // 缺失：現況文字與照片都要有
+      const hasText = !!(item.current && String(item.current).trim());
       if (hasText && hasPhoto) return 'done';
       if (hasText || hasPhoto) return 'partial';
       return 'empty';
